@@ -1,0 +1,11 @@
+.venv/
+.env
+cache/*
+results/*
+!cache/.gitkeep
+!results/.gitkeep
+__pycache__/
+*.pyc
+.idea/workspace.xml
+models/*.task
+.pytest_cache/

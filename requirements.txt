@@ -1,0 +1,10 @@
+opencv-contrib-python
+mediapipe
+numpy
+pandas
+matplotlib
+pyyaml
+python-dotenv
+google-genai
+pyttsx3
+sounddevice
