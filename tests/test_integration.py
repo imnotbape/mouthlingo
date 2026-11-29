@@ -1,0 +1,147 @@
+"""통합 테스트: 특징 변환, 무표정 보정, 파이프라인, 레슨 진행기 (카메라·모델 불필요)."""
+import numpy as np
+import pytest
+
+from mouthlingo.learning import ReviewQueue, get_item, get_items
+from mouthlingo.learning.items import all_items
+from mouthlingo.learning.lesson import LessonRunner, Phase, item_sounds
+from mouthlingo.learning.levels import Grade
+from mouthlingo.vision.analysis import LipAnalyzer, LipFeatures
+from mouthlingo.vision.decision import MouthFeatures, load_targets
+from mouthlingo.vision.features import NeutralCalibration, to_mouth_features
+from mouthlingo.vision.pipeline import Pipeline
+from tests.test_analysis import FakeLandmarker, _mouth_frame, make_landmarks
+
+TARGETS = load_targets()
+
+
+def lip(opening=0.05, width=0.6, roundness=0.1, prox=0.0, teeth=0.0):
+    return LipFeatures(opening=opening, width=width, roundness=roundness, outer_opening=0.1,
+                       lip_gap=opening, lower_lip_thickness=0.05, upper_lip_thickness=0.04,
+                       teeth_lip_proximity=prox, teeth_ratio=teeth, face_size=200.0)
+
+
+# ---------------------------------------------------------------- 변환
+def test_to_mouth_features_conventions():
+    m = to_mouth_features(lip(opening=0.3, width=0.6, roundness=1.4, prox=0.2, teeth=0.4),
+                          neutral_width=0.5)
+    assert m.opening == pytest.approx(0.5)      # 0.3 / 0.6
+    assert m.width == pytest.approx(1.2)        # 0.6 / 0.5
+    assert m.roundness == 1.0                   # 0~1 로 자름
+    assert m.teeth == pytest.approx(0.8)        # 0.4 / 0.5
+    with pytest.raises(ValueError):
+        to_mouth_features(lip(), neutral_width=0)
+
+
+def test_neutral_calibration_median_and_rejects_open_mouth():
+    c = NeutralCalibration(seconds=1.0, min_samples=3)
+    widths = [0.50, 0.52, 0.90, 0.51]
+    for k, w in enumerate(widths):
+        open_ = 0.3 if w == 0.90 else 0.02  # 입을 벌린 프레임은 버림
+        c.add(lip(opening=open_, width=w), now=k * 0.2)
+    assert not c.done
+    assert c.add(None, now=1.2)
+    assert c.value == pytest.approx(0.51)
+
+
+# ---------------------------------------------------------------- 파이프라인
+def test_pipeline_with_fake_landmarker():
+    pts = make_landmarks(open_px=40, inner_width_px=120)
+    p = Pipeline({}, analyzer=LipAnalyzer(landmarker=FakeLandmarker(pts)))
+    p.target_mean = TARGETS["ko:a"].mean
+    frame = _mouth_frame(pts, teeth_rows=15)
+    res = p.process(frame, timestamp_ms=0, fps=30)
+    assert res.image.shape == frame.shape
+    assert res.lip is not None and isinstance(res.mouth, MouthFeatures)
+    assert res.mouth.opening == pytest.approx(res.lip.opening / res.lip.width)
+    assert not np.array_equal(res.image, frame)  # 오버레이가 그려짐
+
+    none = Pipeline({}, analyzer=LipAnalyzer(landmarker=FakeLandmarker(None)))
+    r2 = none.process(frame, timestamp_ms=0)
+    assert r2.lip is None and r2.mouth is None
+
+
+def test_pipeline_without_model_still_runs(tmp_path):
+    p = Pipeline({"model": {"face_landmarker": str(tmp_path / "x.task")}})
+    assert p.analyzer is None and p.error
+    res = p.process(np.zeros((120, 160, 3), np.uint8))
+    assert res.mouth is None and res.blurry  # 평평한 영상은 흐림으로 판정
+
+
+# ---------------------------------------------------------------- 레슨
+def test_every_item_has_targets():
+    for it in all_items():
+        assert item_sounds(it, TARGETS)
+
+
+def _target_mouth(sound_id):
+    return MouthFeatures.from_array(TARGETS[sound_id].mean)
+
+
+def _run_until(runner, mouth_fn, t, dt=1 / 30, limit=20.0, stop=Phase.RESULT):
+    end = t + limit
+    while runner.phase != stop and t < end:
+        runner.feed(lip(), mouth_fn(runner, t), t)
+        t += dt
+    return t
+
+
+def test_lesson_calibrates_then_passes_sound():
+    items = [get_item("ko-s-a"), get_item("ko-s-i")]
+    r = LessonRunner(items, TARGETS, ReviewQueue(), calib_seconds=0.5, prompt_seconds=0.2)
+    assert r.start(0.0) == Phase.CALIBRATING
+    t = 0.0
+    while r.phase == Phase.CALIBRATING:
+        r.feed(lip(width=0.55), None, t)
+        t += 1 / 30
+    assert r.neutral_width == pytest.approx(0.55)
+    assert r.phase == Phase.PROMPT and r.current.id == "ko-s-a"
+    assert r.current_target(t) is not None
+
+    t = _run_until(r, lambda rr, _t: _target_mouth("ko:a"), t)
+    res = r.last_result
+    assert res.grade == Grade.PASS and res.score >= 70 and res.wrong_segment is None
+    assert r.progress == pytest.approx(0.5)
+
+    r.next(t)
+    assert r.current.id == "ko-s-i"
+
+
+def test_lesson_sound_timeout_fails_and_requeues():
+    items = [get_item("ko-s-u"), get_item("ko-s-i")]
+    r = LessonRunner(items, TARGETS, ReviewQueue(gap=0), neutral_width=0.55,
+                     prompt_seconds=0.1, sound_timeout=1.0)
+    r.start(0.0)
+    t = _run_until(r, lambda rr, _t: _target_mouth("ko:i"), 0.0)  # 우 대신 이
+    res = r.last_result
+    assert res.grade != Grade.PASS and res.wrong_segment
+    assert "ko-s-u" in r.review
+
+
+def test_lesson_word_dtw():
+    item = get_item("ko-w-oi")  # round → spread
+    r = LessonRunner([item], TARGETS, neutral_width=0.55, prompt_seconds=0.1,
+                     seconds_per_viseme=0.6)
+    r.start(0.0)
+
+    def mouth(rr, t):
+        if rr.phase != Phase.ATTEMPT:
+            return None
+        return _target_mouth(rr.sounds[rr.current_index(t)])
+
+    t = _run_until(r, mouth, 0.0)
+    assert r.last_result.score >= 70
+    assert r.next(t) == Phase.DONE
+
+
+def test_lesson_word_without_face():
+    r = LessonRunner([get_item("en-w-fan")], TARGETS, neutral_width=0.55, prompt_seconds=0.1)
+    r.start(0.0)
+    _run_until(r, lambda rr, t: None, 0.0)
+    assert r.last_result.score == 0 and r.last_result.wrong_segment == "얼굴 인식"
+
+
+def test_lesson_all_levels_have_items():
+    for lang in ("ko", "ja", "en"):
+        for lv in (1, 2, 3):
+            assert get_items(lang, lv)

@@ -9,3 +9,4 @@ __pycache__/
 .idea/workspace.xml
 models/*.task
 .pytest_cache/
+data/*.db

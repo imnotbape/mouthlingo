@@ -1,14 +1,145 @@
-"""1~5단계를 연결하는 파이프라인."""
-from . import preprocess, output
+"""1~5단계를 연결하는 파이프라인.
+
+입력(프레임) → 전처리(조명 보정, FFT 흐림 감지) → 분석(입술 랜드마크 특징, 치아 노출)
+→ 판정용 특징 변환(MouthFeatures) → 출력(입술 윤곽, 목표 입모양, FPS 오버레이).
+
+채점(decision) 자체는 레슨 진행기(learning.lesson.LessonRunner)가 MouthFeatures 시계열로 한다.
+파이프라인은 프레임마다 결과(FrameResult)만 돌려주므로 UI 없이도 테스트할 수 있다.
+"""
+from __future__ import annotations
+
+import logging
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from mouthlingo.vision import output, preprocess
+from mouthlingo.vision.analysis import LipAnalyzer, LipFeatures, ModelNotFoundError
+from mouthlingo.vision.decision import MouthFeatures
+from mouthlingo.vision.features import DEFAULT_NEUTRAL_WIDTH, to_mouth_features
+
+log = logging.getLogger(__name__)
+
+ROOT = Path(__file__).resolve().parents[2]
+BLUR_EVERY = 10          # 흐림 검사는 10프레임마다 (FFT 비용 절약)
+BLUR_SIZE = (320, 180)   # 흐림 검사용 축소 크기
+
+
+@dataclass
+class FrameResult:
+    """프레임 한 장의 처리 결과."""
+
+    image: np.ndarray                      # 오버레이를 그린 BGR 영상
+    lip: LipFeatures | None = None         # analysis 결과 (얼굴 없으면 None)
+    mouth: MouthFeatures | None = None     # decision 규약 특징
+    landmarks: np.ndarray | None = field(default=None, repr=False)
+    blurry: bool = False
+    blur_score: float = 0.0
+    brightness: float = 0.0
+    timestamp_ms: int = 0
 
 
 class Pipeline:
-    """프레임 한 장을 받아 처리 결과 프레임을 반환."""
+    """프레임 한 장을 받아 FrameResult 를 반환.
 
-    def __init__(self, config: dict):
-        self.config = config
+    설정값(조명 보정, 흐림 임계값, 무표정 입 폭, 목표 입모양)은 속성이라
+    UI 스레드에서 바꿔도 다음 프레임부터 반영된다.
+    """
 
-    def process(self, frame, fps: float = 0.0):
-        frame = preprocess.correct_lighting(frame)
-        # TODO: analysis → decision
-        return output.draw_fps(frame, fps)
+    def __init__(self, config: dict | None = None, analyzer=None, lazy: bool = False):
+        cfg = config or {}
+        pre = cfg.get("preprocess", {})
+        self.lighting = pre.get("method", "clahe")       # clahe | global | none
+        self.clahe_clip = float(pre.get("clahe_clip", preprocess.DEFAULT_CLAHE_CLIP))
+        self.blur_threshold = float(pre.get("blur_threshold", preprocess.DEFAULT_BLUR_THRESHOLD))
+        self.neutral_width = DEFAULT_NEUTRAL_WIDTH
+        self.target_mean: np.ndarray | None = None       # 목표 입모양 [opening, width, ...]
+        self.show_landmarks = True
+        self.error: str | None = None
+
+        model = cfg.get("model", {}).get("face_landmarker", "models/face_landmarker.task")
+        self.model_path = Path(model) if Path(model).is_absolute() else ROOT / model
+        self.analyzer = analyzer
+        # lazy=True 면 분석기(MediaPipe)를 처음 process() 를 부르는 스레드에서 만든다.
+        # MediaPipe 그래프를 만들고 쓰는 스레드를 하나로 맞추기 위함 (웹캠 QThread).
+        self._need_analyzer = analyzer is None
+        self._owns_analyzer = False
+        if self._need_analyzer and not lazy:
+            self.ensure_analyzer()
+
+        self._count = 0
+        self._blurry, self._blur_score = False, 0.0
+        self._t0 = time.perf_counter()
+
+    # ------------------------------------------------------------------
+    def ensure_analyzer(self) -> None:
+        """분석기가 아직 없으면 만든다 (모델이 없으면 error 에 이유를 남김)."""
+        if not self._need_analyzer:
+            return
+        self._need_analyzer = False
+        try:
+            self.analyzer = LipAnalyzer(str(self.model_path))
+            self._owns_analyzer = True
+        except (ModelNotFoundError, ImportError) as e:
+            self.error = str(e)
+            log.warning("입술 분석기를 만들 수 없음: %s", e)
+            self.analyzer = None
+
+    def check_blur(self, frame: np.ndarray) -> tuple[bool, float]:
+        """축소한 흑백 영상으로 FFT 흐림 판정."""
+        small = cv2.resize(preprocess.to_gray(frame), BLUR_SIZE, interpolation=cv2.INTER_AREA)
+        return preprocess.is_blurry(small, self.blur_threshold)
+
+    def process(self, frame: np.ndarray, timestamp_ms: int | None = None,
+                fps: float = 0.0) -> FrameResult:
+        self.ensure_analyzer()
+        if timestamp_ms is None:
+            timestamp_ms = int((time.perf_counter() - self._t0) * 1000)
+
+        # 2단계 전처리
+        if self.lighting == "none":
+            pre = frame.copy()
+        else:
+            pre = preprocess.correct_lighting(frame, self.lighting, clip_limit=self.clahe_clip)
+        if self._count % BLUR_EVERY == 0:
+            self._blurry, self._blur_score = self.check_blur(pre)
+        self._count += 1
+        brightness = preprocess.brightness_stats(cv2.resize(frame, BLUR_SIZE))["mean"]
+
+        # 3단계 분석 → 판정용 특징
+        lip = mouth = landmarks = None
+        if self.analyzer is not None:
+            lip = self.analyzer.extract(pre, timestamp_ms)
+            landmarks = self.analyzer.last_landmarks
+            if lip is not None:
+                mouth = to_mouth_features(lip, self.neutral_width)
+
+        # 5단계 출력
+        out = pre
+        if landmarks is not None:
+            if self.target_mean is not None:
+                output.draw_target(out, landmarks, self.target_mean, self.neutral_width)
+            if self.show_landmarks:
+                output.draw_lips(out, landmarks)
+        output.draw_fps(out, fps)
+        row = 1
+        if self.analyzer is None:
+            output.draw_status(out, "NO MODEL", output.RED, row)
+            row += 1
+        elif landmarks is None:
+            output.draw_status(out, "NO FACE", output.RED, row)
+            row += 1
+        if self._blurry:
+            output.draw_status(out, f"BLUR {self._blur_score:.1f}", output.YELLOW, row)
+
+        return FrameResult(out, lip, mouth, landmarks, self._blurry, self._blur_score,
+                           brightness, timestamp_ms)
+
+    def close(self) -> None:
+        if self.analyzer is not None:
+            self.analyzer.close()
+            if self._owns_analyzer:  # 직접 만든 분석기는 다음 스레드에서 다시 만든다
+                self.analyzer, self._need_analyzer = None, True
