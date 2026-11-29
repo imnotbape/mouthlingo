@@ -286,7 +286,7 @@ class LessonRunner:
             wrong = FEATURE_LABELS[raw.worst_feature]
         elif not passed:
             wrong = "얼굴 인식"
-        self._record(score, wrong, {"sound": self.sounds[0]},
+        self._record(score, wrong, {"z": np.round(raw.z, 3).tolist()} if np.all(np.isfinite(raw.z)) else {},
                      "핵심 입모양 유지 성공" if passed else "시간 안에 입모양을 유지하지 못함")
 
     def _finish_word(self) -> None:

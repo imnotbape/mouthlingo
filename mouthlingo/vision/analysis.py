@@ -92,7 +92,7 @@ class FaceLandmarkerWrapper:
         timestamp_ms = max(int(timestamp_ms), self._last_ts + 1)
         self._last_ts = timestamp_ms
 
-        rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+        rgb = np.ascontiguousarray(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB))
         image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=rgb)
         result = self._landmarker.detect_for_video(image, timestamp_ms)
         if not result.face_landmarks:

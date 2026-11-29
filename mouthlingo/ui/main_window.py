@@ -27,7 +27,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("마우스링고 · Mouthlingo")
         self.resize(1360, 820)
 
-        self.ctx.pipeline = pipeline or Pipeline(self.ctx.config)
+        self.ctx.pipeline = pipeline or Pipeline(self.ctx.config, lazy=True)
         if self.ctx.neutral_width():
             self.ctx.pipeline.neutral_width = self.ctx.neutral_width()
         self.ctx.pipeline.show_landmarks = bool(self.ctx.settings.get("show_landmarks", True))
@@ -58,8 +58,6 @@ class MainWindow(QMainWindow):
         self.settings_page.camera_restart.connect(self.restart_camera)
         self.settings_page.recalibrate.connect(self._recalibrate)
 
-        if self.ctx.pipeline.error:
-            self.statusBar().showMessage("입술 분석 모델을 불러오지 못했어요: models/face_landmarker.task 확인")
         self.worker: CameraWorker | None = None
         if start_camera:
             self.restart_camera(int(self.ctx.config["camera"]["index"]))
@@ -112,7 +110,8 @@ class MainWindow(QMainWindow):
             self.lesson.stop_lesson_quiet()
             if self.worker is not None:
                 self.worker.stop()
-            self.ctx.pipeline.close()
+            if self.worker is None or not self.worker.isRunning():
+                self.ctx.pipeline.close()
         finally:
             super().closeEvent(event)
 

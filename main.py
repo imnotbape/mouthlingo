@@ -3,8 +3,10 @@
     python main.py        앱 실행 (프로필 · 레슨 · 리포트 · 설정)
     python main.py --cv   예전 OpenCV 창으로 파이프라인만 확인 (q로 종료)
 """
+import faulthandler
 import sys
 import time
+from pathlib import Path
 
 from mouthlingo.ui.context import load_config
 
@@ -39,7 +41,21 @@ def run_cv():
         cv2.destroyAllWindows()
 
 
+def enable_crash_log():
+    """네이티브 크래시(0xC0000409 등) 때 파이썬 위치를 results/crash.log 에 남긴다."""
+    path = Path(__file__).resolve().parent / "results" / "crash.log"
+    path.parent.mkdir(exist_ok=True)
+    f = open(path, "a", encoding="utf-8")
+    f.write(f"
+=== {time.strftime('%Y-%m-%d %H:%M:%S')} 실행 ===
+")
+    f.flush()
+    faulthandler.enable(file=f, all_threads=True)
+    return f
+
+
 def main():
+    _crash_log = enable_crash_log()  # noqa: F841  (파일을 열어 둔 채 유지)
     if "--cv" in sys.argv:
         run_cv()
         return 0

@@ -51,7 +51,8 @@ def get_client():
         return None
     try:
         from google import genai
-        _client = genai.Client(api_key=key)
+        # TTS(speech_config)는 v1beta 에만 있어서 v1beta 로 고정 (텍스트 생성도 v1beta 에서 동작)
+        _client = genai.Client(api_key=key, http_options={"api_version": "v1beta"})
     except Exception as e:  # 라이브러리 미설치 등
         log.warning("Gemini 클라이언트 생성 실패: %s", e)
         _client = None

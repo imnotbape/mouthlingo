@@ -39,6 +39,9 @@ class CameraWorker(QThread):
             self.failed.emit(str(e))
             return
         self._running = True
+        self.pipeline.ensure_analyzer()  # MediaPipe 는 이 스레드에서 만들고 이 스레드에서만 쓴다
+        if self.pipeline.error:
+            self.failed.emit("입술 분석 모델을 불러오지 못했어요: models/face_landmarker.task 확인")
         prev, misses = time.perf_counter(), 0
         try:
             while self._running:
@@ -66,6 +69,7 @@ class CameraWorker(QThread):
                 self.frame_ready.emit(img, res)
         finally:
             cam.release()
+            self.pipeline.close()
 
     def stop(self) -> None:
         self._running = False

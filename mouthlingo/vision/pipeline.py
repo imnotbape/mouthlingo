@@ -49,7 +49,7 @@ class Pipeline:
     UI 스레드에서 바꿔도 다음 프레임부터 반영된다.
     """
 
-    def __init__(self, config: dict | None = None, analyzer=None):
+    def __init__(self, config: dict | None = None, analyzer=None, lazy: bool = False):
         cfg = config or {}
         pre = cfg.get("preprocess", {})
         self.lighting = pre.get("method", "clahe")       # clahe | global | none
@@ -60,24 +60,34 @@ class Pipeline:
         self.show_landmarks = True
         self.error: str | None = None
 
-        if analyzer is None:
-            model = cfg.get("model", {}).get("face_landmarker", "models/face_landmarker.task")
-            model_path = Path(model)
-            if not model_path.is_absolute():
-                model_path = ROOT / model_path
-            try:
-                analyzer = LipAnalyzer(str(model_path))
-            except (ModelNotFoundError, ImportError) as e:
-                self.error = str(e)
-                log.warning("입술 분석기를 만들 수 없음: %s", e)
-                analyzer = None
+        model = cfg.get("model", {}).get("face_landmarker", "models/face_landmarker.task")
+        self.model_path = Path(model) if Path(model).is_absolute() else ROOT / model
         self.analyzer = analyzer
+        # lazy=True 면 분석기(MediaPipe)를 처음 process() 를 부르는 스레드에서 만든다.
+        # MediaPipe 그래프를 만들고 쓰는 스레드를 하나로 맞추기 위함 (웹캠 QThread).
+        self._need_analyzer = analyzer is None
+        self._owns_analyzer = False
+        if self._need_analyzer and not lazy:
+            self.ensure_analyzer()
 
         self._count = 0
         self._blurry, self._blur_score = False, 0.0
         self._t0 = time.perf_counter()
 
     # ------------------------------------------------------------------
+    def ensure_analyzer(self) -> None:
+        """분석기가 아직 없으면 만든다 (모델이 없으면 error 에 이유를 남김)."""
+        if not self._need_analyzer:
+            return
+        self._need_analyzer = False
+        try:
+            self.analyzer = LipAnalyzer(str(self.model_path))
+            self._owns_analyzer = True
+        except (ModelNotFoundError, ImportError) as e:
+            self.error = str(e)
+            log.warning("입술 분석기를 만들 수 없음: %s", e)
+            self.analyzer = None
+
     def check_blur(self, frame: np.ndarray) -> tuple[bool, float]:
         """축소한 흑백 영상으로 FFT 흐림 판정."""
         small = cv2.resize(preprocess.to_gray(frame), BLUR_SIZE, interpolation=cv2.INTER_AREA)
@@ -85,6 +95,7 @@ class Pipeline:
 
     def process(self, frame: np.ndarray, timestamp_ms: int | None = None,
                 fps: float = 0.0) -> FrameResult:
+        self.ensure_analyzer()
         if timestamp_ms is None:
             timestamp_ms = int((time.perf_counter() - self._t0) * 1000)
 
@@ -130,3 +141,5 @@ class Pipeline:
     def close(self) -> None:
         if self.analyzer is not None:
             self.analyzer.close()
+            if self._owns_analyzer:  # 직접 만든 분석기는 다음 스레드에서 다시 만든다
+                self.analyzer, self._need_analyzer = None, True
