@@ -12,9 +12,9 @@ jobs:
       QT_QPA_PLATFORM: offscreen   # 화면 없는 서버에서 PySide6 테스트 실행
       PYTHONUTF8: "1"              # 한글 출력이 깨지지 않게
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
           cache: pip
