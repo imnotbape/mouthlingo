@@ -53,3 +53,24 @@ PyCharm에서는 폴더를 열고 `main.py`의 ▶ 버튼으로 실행합니다 
 pip install pytest
 pytest
 ```
+
+## 실험·평가 벤치마크
+
+```powershell
+python scripts/run_benchmark.py                          # 전체 실험 (합성 데이터, 약 30초)
+python scripts/run_benchmark.py --only latency --source camera:0 --frames 300   # 웹캠으로 실제 FPS
+python scripts/run_benchmark.py --quick                  # 빠른 확인
+```
+
+결과는 `results/benchmark/`에 CSV, PNG 그림, 보고서용 표가 담긴 `summary.md`로 저장됩니다.
+
+| 실험 | 내용 | 주요 파일 |
+|---|---|---|
+| latency | FPS, 단계별 지연(전처리·랜드마크·채점), 해상도별 | `latency_*.csv`, `latency_stages.png` |
+| lighting | CLAHE vs 전역 히스토그램 평활화, clipLimit 조정 | `lighting_*.csv`, `lighting_metrics.png` |
+| blur | FFT 고주파 비율 vs Laplacian 분산 (흐림·밝기·잡음) | `blur_*.csv`, `blur_curves.png` |
+| dtw | DTW 단어 점수 분포, 정답·오답 분리도, 창 크기 | `dtw_*.csv`, `dtw_distribution.png` |
+| hysteresis | 단일 임계 70 vs 70/60 히스테리시스(+EMA) 깜빡임 | `hysteresis_*.csv`, `hysteresis_flips.png` |
+
+코드는 `mouthlingo/benchmark/`, 테스트는 `tests/test_benchmark.py`에 있습니다.
+
