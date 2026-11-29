@@ -1,6 +1,8 @@
 """레슨 화면: 가운데 웹캠(목표 입모양 오버레이), 오른쪽 문항·점수·피드백, 아래 진행도/XP."""
 from __future__ import annotations
 
+import html
+import re
 import time
 from datetime import date
 
@@ -31,6 +33,23 @@ def big_font(size: int, bold: bool = True) -> QFont:
     f.setPointSize(size)
     f.setBold(bold)
     return f
+
+
+_TATOEBA_ID = re.compile(r"Tatoeba #(\d+)")
+
+
+def source_html(item) -> str:
+    """문항 출처 한 줄 (Tatoeba 문장은 문장 페이지 링크와 라이선스 링크 포함). 출처 없으면 빈 문자열."""
+    if not item.source:
+        return ""
+    text = html.escape(item.source)
+    m = _TATOEBA_ID.search(item.source)
+    if m:
+        url = f"https://tatoeba.org/sentences/show/{m.group(1)}"
+        text = text.replace(f"Tatoeba #{m.group(1)}", f'<a href="{url}">Tatoeba #{m.group(1)}</a>', 1)
+        text = text.replace("CC BY 2.0 FR",
+                            '<a href="https://creativecommons.org/licenses/by/2.0/fr/">CC BY 2.0 FR</a>', 1)
+    return f"출처: {text}"
 
 
 class VideoLabel(QLabel):
@@ -99,6 +118,16 @@ class LessonPage(QWidget):
         self.hint_label = QLabel("")
         self.hint_label.setWordWrap(True)
         self.hint_label.setStyleSheet("color:#555;")
+        self.meaning_label = QLabel("")
+        self.meaning_label.setWordWrap(True)
+        self.meaning_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.meaning_label.setStyleSheet("color:#444;")
+        # Tatoeba 문장(CC BY 2.0 FR)은 출처를 반드시 보여 준다
+        self.source_label = QLabel("")
+        self.source_label.setWordWrap(True)
+        self.source_label.setStyleSheet("color:#888; font-size:11px;")
+        self.source_label.setTextFormat(Qt.TextFormat.RichText)
+        self.source_label.setOpenExternalLinks(True)
         self.timer_bar = QProgressBar()
         self.timer_bar.setTextVisible(False)
         self.timer_bar.setMaximumHeight(10)
@@ -131,8 +160,8 @@ class LessonPage(QWidget):
         btns.addWidget(self.retry_btn, 1, 0)
         btns.addWidget(self.next_btn, 1, 1)
 
-        for w in (self.phase_label, self.item_label, self.reading_label, self.hint_label,
-                  self.timer_bar, self.score_label, self.grade_label, self.detail_label,
+        for w in (self.phase_label, self.item_label, self.reading_label, self.meaning_label,
+                  self.hint_label, self.source_label, self.timer_bar, self.score_label, self.grade_label, self.detail_label,
                   self.feedback_label):
             side.addWidget(w)
         side.addLayout(btns)
@@ -210,6 +239,8 @@ class LessonPage(QWidget):
         self.item_label.setText("")
         self.reading_label.setText("")
         self.hint_label.setText("")
+        self.meaning_label.setText("")
+        self.source_label.setText("")
         self._update_buttons()
 
     def recalibrate(self):
@@ -256,6 +287,8 @@ class LessonPage(QWidget):
         self.item_label.setText(it.text)
         self.reading_label.setText(it.reading)
         self.hint_label.setText(f"💡 {it.hint}" if it.hint else "")
+        self.meaning_label.setText(f"뜻: {it.meaning}" if it.meaning else "")
+        self.source_label.setText(source_html(it))
         self.phase_label.setText("잘 듣고 화면의 점선 입모양을 따라 할 준비를 하세요")
         self.lesson_bar.setValue(int(self.runner.progress * 100))
         self.speak_item()
@@ -269,6 +302,8 @@ class LessonPage(QWidget):
         self.item_label.setText("🎉")
         self.reading_label.setText("")
         self.hint_label.setText("")
+        self.meaning_label.setText("")
+        self.source_label.setText("")
         self.lesson_bar.setValue(100)
         self.stop_lesson_quiet()
 

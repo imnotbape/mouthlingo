@@ -1,0 +1,2046 @@
+{
+ "_source": "Tatoeba (https://tatoeba.org), downloads.tatoeba.org/exports/per_language",
+ "_license": "CC BY 2.0 FR (https://creativecommons.org/licenses/by/2.0/fr/). 문장마다 tatoeba_id와 author로 출처를 표기한다.",
+ "_설명": "Lv3 짧은 문장 레슨. visemes는 입모양 그룹 순서(items.py 이름). scripts/fetch_tatoeba.py로 다시 만든다.",
+ "sentences": [
+  {
+   "id": "en-t-tb39027",
+   "lang": "en",
+   "text": "Don't slam the door.",
+   "reading": "",
+   "visemes": [
+    "round",
+    "teeth_close",
+    "tongue_up",
+    "open",
+    "closed",
+    "tongue_teeth",
+    "neutral",
+    "open",
+    "lip_round_r"
+   ],
+   "tatoeba_id": 39027,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "문을 세게 닫는 건 그만 둬.",
+    "tatoeba_id": 13143771,
+    "author": "SN_H"
+   }
+  },
+  {
+   "id": "en-t-tb258769",
+   "lang": "en",
+   "text": "I overslept.",
+   "reading": "",
+   "visemes": [
+    "open",
+    "spread",
+    "round",
+    "teeth_on_lip",
+    "lip_round_r",
+    "teeth_close",
+    "tongue_up",
+    "spread",
+    "closed"
+   ],
+   "tatoeba_id": 258769,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "나는 늦잠잤어.",
+    "tatoeba_id": 8355984,
+    "author": "Eunhee"
+   }
+  },
+  {
+   "id": "en-t-tb268565",
+   "lang": "en",
+   "text": "Water the plants.",
+   "reading": "",
+   "visemes": [
+    "round",
+    "open",
+    "lip_round_r",
+    "tongue_teeth",
+    "neutral",
+    "closed",
+    "tongue_up",
+    "open",
+    "teeth_close"
+   ],
+   "tatoeba_id": 268565,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "식물에 물을 주세요.",
+    "tatoeba_id": 6305443,
+    "author": "Queserasera"
+   }
+  },
+  {
+   "id": "en-t-tb1273489",
+   "lang": "en",
+   "text": "She overslept.",
+   "reading": "",
+   "visemes": [
+    "teeth_close",
+    "spread",
+    "round",
+    "teeth_on_lip",
+    "lip_round_r",
+    "teeth_close",
+    "tongue_up",
+    "spread",
+    "closed"
+   ],
+   "tatoeba_id": 1273489,
+   "author": "Scott",
+   "translation": {
+    "lang": "ko",
+    "text": "그 사람은 늦잠잤어.",
+    "tatoeba_id": 8363335,
+    "author": "Eunhee"
+   }
+  },
+  {
+   "id": "en-t-tb2107667",
+   "lang": "en",
+   "text": "We overslept.",
+   "reading": "",
+   "visemes": [
+    "round",
+    "spread",
+    "round",
+    "teeth_on_lip",
+    "lip_round_r",
+    "teeth_close",
+    "tongue_up",
+    "spread",
+    "closed"
+   ],
+   "tatoeba_id": 2107667,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "우린 늦잠잤어.",
+    "tatoeba_id": 8363412,
+    "author": "Eunhee"
+   }
+  },
+  {
+   "id": "en-t-tb2255387",
+   "lang": "en",
+   "text": "You'll never pass.",
+   "reading": "",
+   "visemes": [
+    "spread",
+    "round",
+    "tongue_up",
+    "spread",
+    "teeth_on_lip",
+    "lip_round_r",
+    "closed",
+    "open",
+    "teeth_close"
+   ],
+   "tatoeba_id": 2255387,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "너는 결코 통과하지 못해.",
+    "tatoeba_id": 10730735,
+    "author": "HappyMidnight"
+   }
+  },
+  {
+   "id": "en-t-tb2478232",
+   "lang": "en",
+   "text": "The bag is full.",
+   "reading": "",
+   "visemes": [
+    "tongue_teeth",
+    "neutral",
+    "closed",
+    "open",
+    "spread",
+    "teeth_close",
+    "teeth_on_lip",
+    "round",
+    "tongue_up"
+   ],
+   "tatoeba_id": 2478232,
+   "author": "al_ex_an_der",
+   "translation": {
+    "lang": "ko",
+    "text": "가방이 가득합니다.",
+    "tatoeba_id": 2478242,
+    "author": "al_ex_an_der"
+   }
+  },
+  {
+   "id": "en-t-tb23749",
+   "lang": "en",
+   "text": "Flowers bloom.",
+   "reading": "",
+   "visemes": [
+    "teeth_on_lip",
+    "tongue_up",
+    "open",
+    "round",
+    "lip_round_r",
+    "teeth_close",
+    "closed",
+    "tongue_up",
+    "round",
+    "closed"
+   ],
+   "tatoeba_id": 23749,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "꽃이 피네.",
+    "tatoeba_id": 8363280,
+    "author": "Eunhee"
+   }
+  },
+  {
+   "id": "en-t-tb50495",
+   "lang": "en",
+   "text": "That coffee smells good.",
+   "reading": "",
+   "visemes": [
+    "tongue_teeth",
+    "open",
+    "teeth_on_lip",
+    "spread",
+    "teeth_close",
+    "closed",
+    "spread",
+    "tongue_up",
+    "teeth_close",
+    "round"
+   ],
+   "tatoeba_id": 50495,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "그 커피는 냄새가 좋다.",
+    "tatoeba_id": 1051935,
+    "author": "Sudajaengi"
+   }
+  },
+  {
+   "id": "en-t-tb72810",
+   "lang": "en",
+   "text": "Both are alive.",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "round",
+    "tongue_teeth",
+    "open",
+    "lip_round_r",
+    "neutral",
+    "tongue_up",
+    "open",
+    "spread",
+    "teeth_on_lip"
+   ],
+   "tatoeba_id": 72810,
+   "author": "Zifre",
+   "translation": {
+    "lang": "ko",
+    "text": "둘 모두 살아있다.",
+    "tatoeba_id": 11597146,
+    "author": "cherryband"
+   }
+  },
+  {
+   "id": "en-t-tb323566",
+   "lang": "en",
+   "text": "Many trees fell down.",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "spread",
+    "lip_round_r",
+    "spread",
+    "teeth_close",
+    "teeth_on_lip",
+    "spread",
+    "tongue_up",
+    "open",
+    "round"
+   ],
+   "tatoeba_id": 323566,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "수많은 나무가 쓰러졌다.",
+    "tatoeba_id": 11106647,
+    "author": "intertime"
+   }
+  },
+  {
+   "id": "en-t-tb1033665",
+   "lang": "en",
+   "text": "Leave the door open.",
+   "reading": "",
+   "visemes": [
+    "tongue_up",
+    "spread",
+    "teeth_on_lip",
+    "tongue_teeth",
+    "neutral",
+    "open",
+    "lip_round_r",
+    "round",
+    "closed",
+    "neutral"
+   ],
+   "tatoeba_id": 1033665,
+   "author": "shadowsofpegasus",
+   "translation": {
+    "lang": "ko",
+    "text": "문을 열어둬.",
+    "tatoeba_id": 11106719,
+    "author": "intertime"
+   }
+  },
+  {
+   "id": "en-t-tb1042256",
+   "lang": "en",
+   "text": "The battery is flat.",
+   "reading": "",
+   "visemes": [
+    "tongue_teeth",
+    "neutral",
+    "closed",
+    "open",
+    "lip_round_r",
+    "spread",
+    "teeth_close",
+    "teeth_on_lip",
+    "tongue_up",
+    "open"
+   ],
+   "tatoeba_id": 1042256,
+   "author": "yessoos",
+   "translation": {
+    "lang": "ko",
+    "text": "배터리가 방전됐어.",
+    "tatoeba_id": 13248434,
+    "author": "qiwiwi"
+   }
+  },
+  {
+   "id": "en-t-tb1280493",
+   "lang": "en",
+   "text": "I'll be there soon.",
+   "reading": "",
+   "visemes": [
+    "open",
+    "spread",
+    "tongue_up",
+    "closed",
+    "spread",
+    "tongue_teeth",
+    "spread",
+    "lip_round_r",
+    "teeth_close",
+    "round"
+   ],
+   "tatoeba_id": 1280493,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "곧 갈게.",
+    "tatoeba_id": 8357735,
+    "author": "Eunhee"
+   }
+  },
+  {
+   "id": "en-t-tb2007780",
+   "lang": "en",
+   "text": "Let's move the bed.",
+   "reading": "",
+   "visemes": [
+    "tongue_up",
+    "spread",
+    "teeth_close",
+    "closed",
+    "round",
+    "teeth_on_lip",
+    "tongue_teeth",
+    "neutral",
+    "closed",
+    "spread"
+   ],
+   "tatoeba_id": 2007780,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "침대를 옮기자.",
+    "tatoeba_id": 8368438,
+    "author": "Eunhee"
+   }
+  },
+  {
+   "id": "en-t-tb5858494",
+   "lang": "en",
+   "text": "I bought flowers.",
+   "reading": "",
+   "visemes": [
+    "open",
+    "spread",
+    "closed",
+    "open",
+    "teeth_on_lip",
+    "tongue_up",
+    "open",
+    "round",
+    "lip_round_r",
+    "teeth_close"
+   ],
+   "tatoeba_id": 5858494,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "나는 꽃을 샀다.",
+    "tatoeba_id": 11105551,
+    "author": "intertime"
+   }
+  },
+  {
+   "id": "en-t-tb1564",
+   "lang": "en",
+   "text": "Thank you very much!",
+   "reading": "",
+   "visemes": [
+    "tongue_teeth",
+    "open",
+    "spread",
+    "round",
+    "teeth_on_lip",
+    "spread",
+    "lip_round_r",
+    "spread",
+    "closed",
+    "neutral",
+    "teeth_close"
+   ],
+   "tatoeba_id": 1564,
+   "author": "adjusting",
+   "translation": {
+    "lang": "ko",
+    "text": "대단히 감사합니다!",
+    "tatoeba_id": 477032,
+    "author": "cueyayotl"
+   }
+  },
+  {
+   "id": "en-t-tb23766",
+   "lang": "en",
+   "text": "Don't touch the flowers.",
+   "reading": "",
+   "visemes": [
+    "round",
+    "neutral",
+    "teeth_close",
+    "tongue_teeth",
+    "neutral",
+    "teeth_on_lip",
+    "tongue_up",
+    "open",
+    "round",
+    "lip_round_r",
+    "teeth_close"
+   ],
+   "tatoeba_id": 23766,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "꽃에 손대지 마세요.",
+    "tatoeba_id": 11106342,
+    "author": "intertime"
+   }
+  },
+  {
+   "id": "en-t-tb71664",
+   "lang": "en",
+   "text": "We're almost there.",
+   "reading": "",
+   "visemes": [
+    "round",
+    "spread",
+    "lip_round_r",
+    "open",
+    "tongue_up",
+    "closed",
+    "round",
+    "teeth_close",
+    "tongue_teeth",
+    "spread",
+    "lip_round_r"
+   ],
+   "tatoeba_id": 71664,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "거의 다 왔어요",
+    "tatoeba_id": 967185,
+    "author": "Eevee"
+   }
+  },
+  {
+   "id": "en-t-tb1156671",
+   "lang": "en",
+   "text": "This clock is broken.",
+   "reading": "",
+   "visemes": [
+    "tongue_teeth",
+    "spread",
+    "teeth_close",
+    "tongue_up",
+    "open",
+    "spread",
+    "teeth_close",
+    "closed",
+    "lip_round_r",
+    "round",
+    "neutral"
+   ],
+   "tatoeba_id": 1156671,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "이 시계가 고장났어요.",
+    "tatoeba_id": 1219183,
+    "author": "Sudajaengi"
+   }
+  },
+  {
+   "id": "en-t-tb2094844",
+   "lang": "en",
+   "text": "Everyone smiled.",
+   "reading": "",
+   "visemes": [
+    "spread",
+    "teeth_on_lip",
+    "lip_round_r",
+    "spread",
+    "round",
+    "neutral",
+    "teeth_close",
+    "closed",
+    "open",
+    "spread",
+    "tongue_up"
+   ],
+   "tatoeba_id": 2094844,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "모두들 미소지었어.",
+    "tatoeba_id": 8363406,
+    "author": "Eunhee"
+   }
+  },
+  {
+   "id": "en-t-tb2327527",
+   "lang": "en",
+   "text": "They painted their toenails.",
+   "reading": "",
+   "visemes": [
+    "tongue_teeth",
+    "spread",
+    "closed",
+    "spread",
+    "tongue_teeth",
+    "spread",
+    "lip_round_r",
+    "round",
+    "spread",
+    "tongue_up",
+    "teeth_close"
+   ],
+   "tatoeba_id": 2327527,
+   "author": "Hybrid",
+   "translation": {
+    "lang": "ko",
+    "text": "그들은 발톱을 칠했다.",
+    "tatoeba_id": 11105526,
+    "author": "intertime"
+   }
+  },
+  {
+   "id": "en-t-tb2431429",
+   "lang": "en",
+   "text": "My father is home.",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "open",
+    "spread",
+    "teeth_on_lip",
+    "open",
+    "tongue_teeth",
+    "lip_round_r",
+    "spread",
+    "teeth_close",
+    "round",
+    "closed"
+   ],
+   "tatoeba_id": 2431429,
+   "author": "turtletonsure",
+   "translation": {
+    "lang": "ko",
+    "text": "우리 아버지는 집에 계신다.",
+    "tatoeba_id": 3684923,
+    "author": "intertime"
+   }
+  },
+  {
+   "id": "en-t-tb6355637",
+   "lang": "en",
+   "text": "Please turn to the left.",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "tongue_up",
+    "spread",
+    "teeth_close",
+    "lip_round_r",
+    "round",
+    "tongue_teeth",
+    "neutral",
+    "tongue_up",
+    "spread",
+    "teeth_on_lip"
+   ],
+   "tatoeba_id": 6355637,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "왼쪽으로 돌아주세요.",
+    "tatoeba_id": 13152276,
+    "author": "atitarev"
+   }
+  },
+  {
+   "id": "en-t-tb6845050",
+   "lang": "en",
+   "text": "Leave the book where it is.",
+   "reading": "",
+   "visemes": [
+    "tongue_up",
+    "spread",
+    "teeth_on_lip",
+    "tongue_teeth",
+    "neutral",
+    "closed",
+    "round",
+    "spread",
+    "lip_round_r",
+    "spread",
+    "teeth_close"
+   ],
+   "tatoeba_id": 6845050,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "책을 제자리에 놔 두세요.",
+    "tatoeba_id": 6845296,
+    "author": "dalgarak"
+   }
+  },
+  {
+   "id": "en-t-tb8533347",
+   "lang": "en",
+   "text": "That's unavoidable.",
+   "reading": "",
+   "visemes": [
+    "tongue_teeth",
+    "open",
+    "teeth_close",
+    "neutral",
+    "teeth_on_lip",
+    "round",
+    "spread",
+    "neutral",
+    "closed",
+    "neutral",
+    "tongue_up"
+   ],
+   "tatoeba_id": 8533347,
+   "author": "sundown",
+   "translation": {
+    "lang": "ko",
+    "text": "그건 피할 수 없어.",
+    "tatoeba_id": 8533868,
+    "author": "Eunhee"
+   }
+  },
+  {
+   "id": "en-t-tb1336397",
+   "lang": "en",
+   "text": "That's very romantic!",
+   "reading": "",
+   "visemes": [
+    "tongue_teeth",
+    "open",
+    "teeth_close",
+    "teeth_on_lip",
+    "spread",
+    "lip_round_r",
+    "spread",
+    "lip_round_r",
+    "round",
+    "closed",
+    "open",
+    "spread"
+   ],
+   "tatoeba_id": 1336397,
+   "author": "Scott",
+   "translation": {
+    "lang": "ko",
+    "text": "그거 너무 낭만적이다!",
+    "tatoeba_id": 1587307,
+    "author": "JanAson"
+   }
+  },
+  {
+   "id": "en-t-tb2111846",
+   "lang": "en",
+   "text": "Everything's normal.",
+   "reading": "",
+   "visemes": [
+    "spread",
+    "teeth_on_lip",
+    "lip_round_r",
+    "spread",
+    "tongue_teeth",
+    "spread",
+    "teeth_close",
+    "open",
+    "lip_round_r",
+    "closed",
+    "neutral",
+    "tongue_up"
+   ],
+   "tatoeba_id": 2111846,
+   "author": "CK",
+   "translation": {
+    "lang": "ko",
+    "text": "모든 것이 정상이야.",
+    "tatoeba_id": 8361487,
+    "author": "Eunhee"
+   }
+  },
+  {
+   "id": "en-t-tb3724781",
+   "lang": "en",
+   "text": "I've learned to trust them.",
+   "reading": "",
+   "visemes": [
+    "open",
+    "spread",
+    "teeth_on_lip",
+    "tongue_up",
+    "lip_round_r",
+    "round",
+    "lip_round_r",
+    "neutral",
+    "teeth_close",
+    "tongue_teeth",
+    "spread",
+    "closed"
+   ],
+   "tatoeba_id": 3724781,
+   "author": "CM",
+   "translation": {
+    "lang": "ko",
+    "text": "내 경험상 그들은 신뢰할 수 있어.",
+    "tatoeba_id": 8363828,
+    "author": "Eunhee"
+   }
+  },
+  {
+   "id": "en-t-tb8363146",
+   "lang": "en",
+   "text": "The gift was still wrapped.",
+   "reading": "",
+   "visemes": [
+    "tongue_teeth",
+    "neutral",
+    "spread",
+    "teeth_on_lip",
+    "round",
+    "open",
+    "teeth_close",
+    "spread",
+    "tongue_up",
+    "lip_round_r",
+    "open",
+    "closed"
+   ],
+   "tatoeba_id": 8363146,
+   "author": "Hybrid",
+   "translation": {
+    "lang": "ko",
+    "text": "선물은 아직도 포장되어 있었어.",
+    "tatoeba_id": 8371555,
+    "author": "Eunhee"
+   }
+  },
+  {
+   "id": "ko-t-tb5548648",
+   "lang": "ko",
+   "text": "맞아요.",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "open",
+    "round"
+   ],
+   "tatoeba_id": 5548648,
+   "author": "YUJIHEE",
+   "translation": {
+    "lang": "en",
+    "text": "You're right.",
+    "tatoeba_id": 411667,
+    "author": "Alkrasnov"
+   }
+  },
+  {
+   "id": "ko-t-tb8363279",
+   "lang": "ko",
+   "text": "모두 타!",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "round",
+    "open"
+   ],
+   "tatoeba_id": 8363279,
+   "author": "Eunhee",
+   "translation": {
+    "lang": "en",
+    "text": "All aboard!",
+    "tatoeba_id": 22121,
+    "author": "CM"
+   }
+  },
+  {
+   "id": "ko-t-tb8368146",
+   "lang": "ko",
+   "text": "불렀어?",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "round",
+    "neutral"
+   ],
+   "tatoeba_id": 8368146,
+   "author": "Eunhee",
+   "translation": {
+    "lang": "en",
+    "text": "You called?",
+    "tatoeba_id": 64527,
+    "author": "CK"
+   }
+  },
+  {
+   "id": "ko-t-tb8368231",
+   "lang": "ko",
+   "text": "물러서.",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "round",
+    "neutral"
+   ],
+   "tatoeba_id": 8368231,
+   "author": "Eunhee",
+   "translation": {
+    "lang": "en",
+    "text": "Step back.",
+    "tatoeba_id": 1553393,
+    "author": "CK"
+   }
+  },
+  {
+   "id": "ko-t-tb8368253",
+   "lang": "ko",
+   "text": "준비해.",
+   "reading": "",
+   "visemes": [
+    "round",
+    "closed",
+    "spread"
+   ],
+   "tatoeba_id": 8368253,
+   "author": "Eunhee",
+   "translation": {
+    "lang": "en",
+    "text": "Get ready.",
+    "tatoeba_id": 1989588,
+    "author": "CK"
+   }
+  },
+  {
+   "id": "ko-t-tb1169267",
+   "lang": "ko",
+   "text": "공부 해!",
+   "reading": "",
+   "visemes": [
+    "round",
+    "closed",
+    "round",
+    "spread"
+   ],
+   "tatoeba_id": 1169267,
+   "author": "Brian255",
+   "translation": {
+    "lang": "en",
+    "text": "Study!",
+    "tatoeba_id": 320395,
+    "author": "shekitten"
+   }
+  },
+  {
+   "id": "ko-t-tb3655938",
+   "lang": "ko",
+   "text": "유남생?",
+   "reading": "",
+   "visemes": [
+    "round",
+    "open",
+    "closed",
+    "spread"
+   ],
+   "tatoeba_id": 3655938,
+   "author": "JangSungHyuk",
+   "translation": {
+    "lang": "en",
+    "text": "You know what I'm saying?",
+    "tatoeba_id": 1853696,
+    "author": "Spamster"
+   }
+  },
+  {
+   "id": "ko-t-tb3709077",
+   "lang": "ko",
+   "text": "조심해!",
+   "reading": "",
+   "visemes": [
+    "round",
+    "spread",
+    "closed",
+    "spread"
+   ],
+   "tatoeba_id": 3709077,
+   "author": "Queserasera",
+   "translation": {
+    "lang": "en",
+    "text": "Look out!",
+    "tatoeba_id": 20719,
+    "author": "CK"
+   }
+  },
+  {
+   "id": "ko-t-tb4038404",
+   "lang": "ko",
+   "text": "난 몰라.",
+   "reading": "",
+   "visemes": [
+    "open",
+    "closed",
+    "round",
+    "open"
+   ],
+   "tatoeba_id": 4038404,
+   "author": "intratech",
+   "translation": {
+    "lang": "en",
+    "text": "Dunno.",
+    "tatoeba_id": 4422211,
+    "author": "emmarghx"
+   }
+  },
+  {
+   "id": "ko-t-tb8358322",
+   "lang": "ko",
+   "text": "불타네.",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "round",
+    "open",
+    "spread"
+   ],
+   "tatoeba_id": 8358322,
+   "author": "Eunhee",
+   "translation": {
+    "lang": "en",
+    "text": "Fire burns.",
+    "tatoeba_id": 23865,
+    "author": "CM"
+   }
+  },
+  {
+   "id": "ko-t-tb8368147",
+   "lang": "ko",
+   "text": "불렀니?",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "round",
+    "neutral",
+    "spread"
+   ],
+   "tatoeba_id": 8368147,
+   "author": "Eunhee",
+   "translation": {
+    "lang": "en",
+    "text": "You called?",
+    "tatoeba_id": 64527,
+    "author": "CK"
+   }
+  },
+  {
+   "id": "ko-t-tb8407668",
+   "lang": "ko",
+   "text": "우습군!",
+   "reading": "",
+   "visemes": [
+    "round",
+    "neutral",
+    "closed",
+    "round"
+   ],
+   "tatoeba_id": 8407668,
+   "author": "Eunhee",
+   "translation": {
+    "lang": "en",
+    "text": "Ridiculous!",
+    "tatoeba_id": 695668,
+    "author": "jakov"
+   }
+  },
+  {
+   "id": "ko-t-tb11104740",
+   "lang": "ko",
+   "text": "또 보네.",
+   "reading": "",
+   "visemes": [
+    "round",
+    "closed",
+    "round",
+    "spread"
+   ],
+   "tatoeba_id": 11104740,
+   "author": "intertime",
+   "translation": {
+    "lang": "en",
+    "text": "Hello again.",
+    "tatoeba_id": 1764868,
+    "author": "Amastan"
+   }
+  },
+  {
+   "id": "ko-t-tb982064",
+   "lang": "ko",
+   "text": "뭐라고?",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "round",
+    "neutral",
+    "open",
+    "round"
+   ],
+   "tatoeba_id": 982064,
+   "author": "Sudajaengi",
+   "translation": {
+    "lang": "en",
+    "text": "Pardon me?",
+    "tatoeba_id": 31477,
+    "author": "CK"
+   }
+  },
+  {
+   "id": "ko-t-tb1122148",
+   "lang": "ko",
+   "text": "배고파.",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "spread",
+    "round",
+    "closed",
+    "open"
+   ],
+   "tatoeba_id": 1122148,
+   "author": "ratatat",
+   "translation": {
+    "lang": "en",
+    "text": "I'm hungry.",
+    "tatoeba_id": 1839531,
+    "author": "CK"
+   }
+  },
+  {
+   "id": "ko-t-tb2652643",
+   "lang": "ko",
+   "text": "뭐 해요?",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "round",
+    "neutral",
+    "spread",
+    "round"
+   ],
+   "tatoeba_id": 2652643,
+   "author": "KoreanBeaver",
+   "translation": {
+    "lang": "en",
+    "text": "What are you doing?",
+    "tatoeba_id": 16492,
+    "author": "CK"
+   }
+  },
+  {
+   "id": "ko-t-tb3709070",
+   "lang": "ko",
+   "text": "못 믿어.",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "round",
+    "closed",
+    "spread",
+    "neutral"
+   ],
+   "tatoeba_id": 3709070,
+   "author": "Queserasera",
+   "translation": {
+    "lang": "en",
+    "text": "I don't buy it.",
+    "tatoeba_id": 3709071,
+    "author": "CK"
+   }
+  },
+  {
+   "id": "ko-t-tb4963183",
+   "lang": "ko",
+   "text": "빨리 와!",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "open",
+    "spread",
+    "round",
+    "open"
+   ],
+   "tatoeba_id": 4963183,
+   "author": "rainbow4us",
+   "translation": {
+    "lang": "en",
+    "text": "Come quick!",
+    "tatoeba_id": 274037,
+    "author": "CM"
+   }
+  },
+  {
+   "id": "ko-t-tb6305073",
+   "lang": "ko",
+   "text": "잠이 와.",
+   "reading": "",
+   "visemes": [
+    "open",
+    "closed",
+    "spread",
+    "round",
+    "open"
+   ],
+   "tatoeba_id": 6305073,
+   "author": "Queserasera",
+   "translation": {
+    "lang": "en",
+    "text": "I can't sleep.",
+    "tatoeba_id": 1189413,
+    "author": "Vortarulo"
+   }
+  },
+  {
+   "id": "ko-t-tb6305129",
+   "lang": "ko",
+   "text": "고마워!",
+   "reading": "",
+   "visemes": [
+    "round",
+    "closed",
+    "open",
+    "round",
+    "neutral"
+   ],
+   "tatoeba_id": 6305129,
+   "author": "Queserasera",
+   "translation": {
+    "lang": "en",
+    "text": "Thank you!",
+    "tatoeba_id": 374827,
+    "author": "sysko"
+   }
+  },
+  {
+   "id": "ko-t-tb6485249",
+   "lang": "ko",
+   "text": "저기 봐.",
+   "reading": "",
+   "visemes": [
+    "neutral",
+    "spread",
+    "closed",
+    "round",
+    "open"
+   ],
+   "tatoeba_id": 6485249,
+   "author": "LeeSooHa",
+   "translation": {
+    "lang": "en",
+    "text": "Look there.",
+    "tatoeba_id": 1635351,
+    "author": "Amastan"
+   }
+  },
+  {
+   "id": "ko-t-tb6820077",
+   "lang": "ko",
+   "text": "완벽해!",
+   "reading": "",
+   "visemes": [
+    "round",
+    "open",
+    "closed",
+    "neutral",
+    "spread"
+   ],
+   "tatoeba_id": 6820077,
+   "author": "yesjustryan",
+   "translation": {
+    "lang": "en",
+    "text": "Perfect!",
+    "tatoeba_id": 374568,
+    "author": "blay_paul"
+   }
+  },
+  {
+   "id": "ko-t-tb8355905",
+   "lang": "ko",
+   "text": "꼼짝마!",
+   "reading": "",
+   "visemes": [
+    "round",
+    "closed",
+    "open",
+    "closed",
+    "open"
+   ],
+   "tatoeba_id": 8355905,
+   "author": "Eunhee",
+   "translation": {
+    "lang": "en",
+    "text": "Freeze!",
+    "tatoeba_id": 2160489,
+    "author": "Dreamk33"
+   }
+  },
+  {
+   "id": "ko-t-tb8363307",
+   "lang": "ko",
+   "text": "집에 와.",
+   "reading": "",
+   "visemes": [
+    "spread",
+    "closed",
+    "spread",
+    "round",
+    "open"
+   ],
+   "tatoeba_id": 8363307,
+   "author": "Eunhee",
+   "translation": {
+    "lang": "en",
+    "text": "Come home.",
+    "tatoeba_id": 413767,
+    "author": "Scott"
+   }
+  },
+  {
+   "id": "ko-t-tb8363332",
+   "lang": "ko",
+   "text": "뭔가 써.",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "round",
+    "neutral",
+    "open",
+    "neutral"
+   ],
+   "tatoeba_id": 8363332,
+   "author": "Eunhee",
+   "translation": {
+    "lang": "en",
+    "text": "Write something.",
+    "tatoeba_id": 1217372,
+    "author": "CM"
+   }
+  },
+  {
+   "id": "ko-t-tb8363334",
+   "lang": "ko",
+   "text": "둘러봐.",
+   "reading": "",
+   "visemes": [
+    "round",
+    "neutral",
+    "closed",
+    "round",
+    "open"
+   ],
+   "tatoeba_id": 8363334,
+   "author": "Eunhee",
+   "translation": {
+    "lang": "en",
+    "text": "Look around.",
+    "tatoeba_id": 1271905,
+    "author": "Lich"
+   }
+  },
+  {
+   "id": "ko-t-tb8363378",
+   "lang": "ko",
+   "text": "보여줘.",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "round",
+    "neutral",
+    "round",
+    "neutral"
+   ],
+   "tatoeba_id": 8363378,
+   "author": "Eunhee",
+   "translation": {
+    "lang": "en",
+    "text": "Show me.",
+    "tatoeba_id": 1972649,
+    "author": "CK"
+   }
+  },
+  {
+   "id": "ko-t-tb8367614",
+   "lang": "ko",
+   "text": "뭐 하러?",
+   "reading": "",
+   "visemes": [
+    "closed",
+    "round",
+    "neutral",
+    "open",
+    "neutral"
+   ],
+   "tatoeba_id": 8367614,
+   "author": "Eunhee",
+   "translation": {
+    "lang": "en",
+    "text": "What for?",
+    "tatoeba_id": 24867,
+    "author": "CK"
+   }
+  },
+  {
+   "id": "ko-t-tb8401456",
+   "lang": "ko",
+   "text": "달을 봐.",
+   "reading": "",
+   "visemes": [
+    "open",
+    "neutral",
+    "closed",
+    "round",
+    "open"
+   ],
+   "tatoeba_id": 8401456,
+   "author": "Eunhee",
+   "translation": {
+    "lang": "en",
+    "text": "Look at the moon.",
+    "tatoeba_id": 2648775,
+    "author": "CK"
+   }
+  },
+  {
+   "id": "ko-t-tb11104701",
+   "lang": "ko",
+   "text": "위를 봐.",
+   "reading": "",
+   "visemes": [
+    "round",
+    "spread",
+    "neutral",
+    "closed",
+    "round",
+    "open"
+   ],
+   "tatoeba_id": 11104701,
+   "author": "intertime",
+   "translation": {
+    "lang": "en",
+    "text": "See above.",
+    "tatoeba_id": 273621,
+    "author": "CM"
+   }
+  },
+  {
+   "id": "ja-t-tb426900",
+   "lang": "ja",
+   "text": "こんばんは。",
+   "reading": "こんばんは。",
+   "visemes": [
+    "round",
+    "closed",
+    "open"
+   ],
+   "tatoeba_id": 426900,
+   "author": "qahwa",
+   "translation": {
+    "lang": "ko",
+    "text": "안녕하세요.",
+    "tatoeba_id": 392055,
+    "author": "Sushiman"
+   }
+  },
+  {
+   "id": "ja-t-tb3357864",
+   "lang": "ja",
+   "text": "見ててよ。",
+   "reading": "みててよ。",
+   "visemes": [
+    "closed",
+    "spread",
+    "round"
+   ],
+   "tatoeba_id": 3357864,
+   "author": "arnab",
+   "translation": {
+    "lang": "ko",
+    "text": "봐.",
+    "tatoeba_id": 13254404,
+    "author": "qiwiwi"
+   }
+  },
+  {
+   "id": "ja-t-tb4589949",
+   "lang": "ja",
+   "text": "勉強する。",
+   "reading": "べんきょうする。",
+   "visemes": [
+    "closed",
+    "round",
+    "neutral"
+   ],
+   "tatoeba_id": 4589949,
+   "author": "LeeSooHa",
+   "translation": {
+    "lang": "ko",
+    "text": "공부해요.",
+    "tatoeba_id": 2499810,
+    "author": "Brian255"
+   }
+  },
+  {
+   "id": "ja-t-tb145180",
+   "lang": "ja",
+   "text": "新聞どこ？",
+   "reading": "しんぶんどこ？",
+   "visemes": [
+    "spread",
+    "closed",
+    "neutral",
+    "round"
+   ],
+   "tatoeba_id": 145180,
+   "author": "tommy_san",
+   "translation": {
+    "lang": "ko",
+    "text": "신문 어딨어?",
+    "tatoeba_id": 4710362,
+    "author": "rainbow4us"
+   }
+  },
+  {
+   "id": "ja-t-tb1064324",
+   "lang": "ja",
+   "text": "ちょっと待って。",
+   "reading": "ちょっとまって。",
+   "visemes": [
+    "round",
+    "closed",
+    "open",
+    "spread"
+   ],
+   "tatoeba_id": 1064324,
+   "author": "bunbuku",
+   "translation": {
+    "lang": "ko",
+    "text": "좀 기다려.",
+    "tatoeba_id": 9952228,
+    "author": "Sim5634"
+   }
+  },
+  {
+   "id": "ja-t-tb2310116",
+   "lang": "ja",
+   "text": "みんなはどこ？",
+   "reading": "みんなはどこ？",
+   "visemes": [
+    "closed",
+    "spread",
+    "open",
+    "round"
+   ],
+   "tatoeba_id": 2310116,
+   "author": "tommy_san",
+   "translation": {
+    "lang": "ko",
+    "text": "다들 어디야?",
+    "tatoeba_id": 11104887,
+    "author": "intertime"
+   }
+  },
+  {
+   "id": "ja-t-tb5933519",
+   "lang": "ja",
+   "text": "あそこを見て。",
+   "reading": "あそこをみて。",
+   "visemes": [
+    "open",
+    "round",
+    "closed",
+    "spread"
+   ],
+   "tatoeba_id": 5933519,
+   "author": "Sethlang",
+   "translation": {
+    "lang": "ko",
+    "text": "저기 봐.",
+    "tatoeba_id": 6485249,
+    "author": "LeeSooHa"
+   }
+  },
+  {
+   "id": "ja-t-tb13911841",
+   "lang": "ja",
+   "text": "持ってきた。",
+   "reading": "もってきた。",
+   "visemes": [
+    "closed",
+    "round",
+    "spread",
+    "open"
+   ],
+   "tatoeba_id": 13911841,
+   "author": "Lumi",
+   "translation": {
+    "lang": "ko",
+    "text": "가져왔어.",
+    "tatoeba_id": 13911832,
+    "author": "Lumi"
+   }
+  },
+  {
+   "id": "ja-t-tb221084",
+   "lang": "ja",
+   "text": "この場所に？",
+   "reading": "このばしょに？",
+   "visemes": [
+    "round",
+    "closed",
+    "open",
+    "round",
+    "spread"
+   ],
+   "tatoeba_id": 221084,
+   "author": "",
+   "translation": {
+    "lang": "ko",
+    "text": "여기서요?",
+    "tatoeba_id": 2110826,
+    "author": "JanAson"
+   }
+  },
+  {
+   "id": "ja-t-tb1068623",
+   "lang": "ja",
+   "text": "おめでとう！",
+   "reading": "おめでとう！",
+   "visemes": [
+    "round",
+    "closed",
+    "spread",
+    "round",
+    "neutral"
+   ],
+   "tatoeba_id": 1068623,
+   "author": "bunbuku",
+   "translation": {
+    "lang": "ko",
+    "text": "축하해!",
+    "tatoeba_id": 4717809,
+    "author": "kumdonghee"
+   }
+  },
+  {
+   "id": "ja-t-tb2950957",
+   "lang": "ja",
+   "text": "あけおめ！",
+   "reading": "あけおめ！",
+   "visemes": [
+    "open",
+    "spread",
+    "round",
+    "closed",
+    "spread"
+   ],
+   "tatoeba_id": 2950957,
+   "author": "tommy_san",
+   "translation": {
+    "lang": "ko",
+    "text": "새해 복 많이 받아.",
+    "tatoeba_id": 8418566,
+    "author": "Eunhee"
+   }
+  },
+  {
+   "id": "ja-t-tb8533906",
+   "lang": "ja",
+   "text": "パーフェクト！",
+   "reading": "ぱーふぇくと！",
+   "visemes": [
+    "closed",
+    "open",
+    "spread",
+    "neutral",
+    "round"
+   ],
+   "tatoeba_id": 8533906,
+   "author": "e4zh1nmcz",
+   "translation": {
+    "lang": "ko",
+    "text": "완벽해!",
+    "tatoeba_id": 6820077,
+    "author": "yesjustryan"
+   }
+  },
+  {
+   "id": "ja-t-tb10465520",
+   "lang": "ja",
+   "text": "ちょっと待てよ！",
+   "reading": "ちょっとまてよ！",
+   "visemes": [
+    "round",
+    "closed",
+    "open",
+    "spread",
+    "round"
+   ],
+   "tatoeba_id": 10465520,
+   "author": "small_snow",
+   "translation": {
+    "lang": "ko",
+    "text": "잠깐 기다려 봐!",
+    "tatoeba_id": 13140377,
+    "author": "SN_H"
+   }
+  },
+  {
+   "id": "ja-t-tb10465521",
+   "lang": "ja",
+   "text": "ちょっと待ちや！",
+   "reading": "ちょっとまちや！",
+   "visemes": [
+    "round",
+    "closed",
+    "open",
+    "spread",
+    "open"
+   ],
+   "tatoeba_id": 10465521,
+   "author": "DJ_Saidez",
+   "translation": {
+    "lang": "ko",
+    "text": "잠깐 기다려 봐!",
+    "tatoeba_id": 13140377,
+    "author": "SN_H"
+   }
+  },
+  {
+   "id": "ja-t-tb10650894",
+   "lang": "ja",
+   "text": "戻しそう。",
+   "reading": "もどしそう。",
+   "visemes": [
+    "closed",
+    "round",
+    "spread",
+    "round",
+    "neutral"
+   ],
+   "tatoeba_id": 10650894,
+   "author": "small_snow",
+   "translation": {
+    "lang": "ko",
+    "text": "토 할 거 같아",
+    "tatoeba_id": 13319322,
+    "author": "Jamlo555"
+   }
+  },
+  {
+   "id": "ja-t-tb10974601",
+   "lang": "ja",
+   "text": "これ見てよ！",
+   "reading": "これみてよ！",
+   "visemes": [
+    "round",
+    "spread",
+    "closed",
+    "spread",
+    "round"
+   ],
+   "tatoeba_id": 10974601,
+   "author": "small_snow",
+   "translation": {
+    "lang": "ko",
+    "text": "이거 봐!",
+    "tatoeba_id": 13306346,
+    "author": "qiwiwi"
+   }
+  },
+  {
+   "id": "ja-t-tb13148511",
+   "lang": "ja",
+   "text": "よく見える？",
+   "reading": "よくみえる？",
+   "visemes": [
+    "round",
+    "neutral",
+    "closed",
+    "spread",
+    "neutral"
+   ],
+   "tatoeba_id": 13148511,
+   "author": "atitarev",
+   "translation": {
+    "lang": "ko",
+    "text": "잘 보이시나요?",
+    "tatoeba_id": 13148497,
+    "author": "atitarev"
+   }
+  },
+  {
+   "id": "ja-t-tb198193",
+   "lang": "ja",
+   "text": "バスで行こう。",
+   "reading": "ばすでいこう。",
+   "visemes": [
+    "closed",
+    "open",
+    "neutral",
+    "spread",
+    "round",
+    "neutral"
+   ],
+   "tatoeba_id": 198193,
+   "author": "Espi",
+   "translation": {
+    "lang": "ko",
+    "text": "버스로 가자.",
+    "tatoeba_id": 13138312,
+    "author": "SN_H"
+   }
+  },
+  {
+   "id": "ja-t-tb385517",
+   "lang": "ja",
+   "text": "もしもし。",
+   "reading": "もしもし。",
+   "visemes": [
+    "closed",
+    "round",
+    "spread",
+    "closed",
+    "round",
+    "spread"
+   ],
+   "tatoeba_id": 385517,
+   "author": "mookeee",
+   "translation": {
+    "lang": "ko",
+    "text": "여보세요?",
+    "tatoeba_id": 753731,
+    "author": "cueyayotl"
+   }
+  },
+  {
+   "id": "ja-t-tb539516",
+   "lang": "ja",
+   "text": "捕まえろ。",
+   "reading": "つかまえろ。",
+   "visemes": [
+    "neutral",
+    "open",
+    "closed",
+    "open",
+    "spread",
+    "round"
+   ],
+   "tatoeba_id": 539516,
+   "author": "tomkun01",
+   "translation": {
+    "lang": "ko",
+    "text": "잡아라.",
+    "tatoeba_id": 13146415,
+    "author": "SN_H"
+   }
+  },
+  {
+   "id": "ja-t-tb1509094",
+   "lang": "ja",
+   "text": "ドアを閉めて！",
+   "reading": "どあをしめて！",
+   "visemes": [
+    "round",
+    "open",
+    "round",
+    "spread",
+    "closed",
+    "spread"
+   ],
+   "tatoeba_id": 1509094,
+   "author": "CHNO",
+   "translation": {
+    "lang": "ko",
+    "text": "문을 닫아!",
+    "tatoeba_id": 13163030,
+    "author": "atitarev"
+   }
+  },
+  {
+   "id": "ja-t-tb2243423",
+   "lang": "ja",
+   "text": "寒くないの？",
+   "reading": "さむくないの？",
+   "visemes": [
+    "open",
+    "closed",
+    "neutral",
+    "open",
+    "spread",
+    "round"
+   ],
+   "tatoeba_id": 2243423,
+   "author": "tommy_san",
+   "translation": {
+    "lang": "ko",
+    "text": "춥지 않니?",
+    "tatoeba_id": 4708186,
+    "author": "rainbow4us"
+   }
+  },
+  {
+   "id": "ja-t-tb3552883",
+   "lang": "ja",
+   "text": "何見てるの？",
+   "reading": "なにみてるの？",
+   "visemes": [
+    "open",
+    "spread",
+    "closed",
+    "spread",
+    "neutral",
+    "round"
+   ],
+   "tatoeba_id": 3552883,
+   "author": "tommy_san",
+   "translation": {
+    "lang": "ko",
+    "text": "뭘 보고 있어?",
+    "tatoeba_id": 4710374,
+    "author": "rainbow4us"
+   }
+  },
+  {
+   "id": "ja-t-tb5069844",
+   "lang": "ja",
+   "text": "飲みたいです。",
+   "reading": "のみたいです。",
+   "visemes": [
+    "round",
+    "closed",
+    "spread",
+    "open",
+    "spread",
+    "neutral"
+   ],
+   "tatoeba_id": 5069844,
+   "author": "walter_scarborough",
+   "translation": {
+    "lang": "ko",
+    "text": "마시고 싶어요.",
+    "tatoeba_id": 4440445,
+    "author": "eychang"
+   }
+  },
+  {
+   "id": "ja-t-tb5955826",
+   "lang": "ja",
+   "text": "持っています。",
+   "reading": "もっています。",
+   "visemes": [
+    "closed",
+    "round",
+    "spread",
+    "closed",
+    "open",
+    "neutral"
+   ],
+   "tatoeba_id": 5955826,
+   "author": "tatoebane",
+   "translation": {
+    "lang": "ko",
+    "text": "가지고 있읍니다",
+    "tatoeba_id": 5951779,
+    "author": "alvations"
+   }
+  },
+  {
+   "id": "ja-t-tb8799317",
+   "lang": "ja",
+   "text": "見つけたよ。",
+   "reading": "みつけたよ。",
+   "visemes": [
+    "closed",
+    "spread",
+    "neutral",
+    "spread",
+    "open",
+    "round"
+   ],
+   "tatoeba_id": 8799317,
+   "author": "bunbuku",
+   "translation": {
+    "lang": "ko",
+    "text": "찾았어.",
+    "tatoeba_id": 9375573,
+    "author": "HappyMidnight"
+   }
+  },
+  {
+   "id": "ja-t-tb9677232",
+   "lang": "ja",
+   "text": "もう止めて！",
+   "reading": "もうやめて！",
+   "visemes": [
+    "closed",
+    "round",
+    "neutral",
+    "open",
+    "closed",
+    "spread"
+   ],
+   "tatoeba_id": 9677232,
+   "author": "Sim5634",
+   "translation": {
+    "lang": "ko",
+    "text": "이제 그만해!",
+    "tatoeba_id": 9677229,
+    "author": "Sim5634"
+   }
+  },
+  {
+   "id": "ja-t-tb10466907",
+   "lang": "ja",
+   "text": "勝つと思う？",
+   "reading": "かつとおもう？",
+   "visemes": [
+    "open",
+    "neutral",
+    "round",
+    "closed",
+    "round",
+    "neutral"
+   ],
+   "tatoeba_id": 10466907,
+   "author": "small_snow",
+   "translation": {
+    "lang": "ko",
+    "text": "이길 거라 생각해?",
+    "tatoeba_id": 13319316,
+    "author": "Jamlo555"
+   }
+  },
+  {
+   "id": "ja-t-tb9415265",
+   "lang": "ja",
+   "text": "花火を見た？",
+   "reading": "はなびをみた？",
+   "visemes": [
+    "open",
+    "closed",
+    "spread",
+    "round",
+    "closed",
+    "spread",
+    "open"
+   ],
+   "tatoeba_id": 9415265,
+   "author": "small_snow",
+   "translation": {
+    "lang": "ko",
+    "text": "불꽃놀이 봤어?",
+    "tatoeba_id": 13167621,
+    "author": "SN_H"
+   }
+  },
+  {
+   "id": "ja-t-tb82393",
+   "lang": "ja",
+   "text": "僕がやります。",
+   "reading": "ぼくがやります。",
+   "visemes": [
+    "closed",
+    "round",
+    "neutral",
+    "open",
+    "spread",
+    "closed",
+    "open",
+    "neutral"
+   ],
+   "tatoeba_id": 82393,
+   "author": "tommy_san",
+   "translation": {
+    "lang": "ko",
+    "text": "저는 이거 할게요.",
+    "tatoeba_id": 10573753,
+    "author": "ssuss32"
+   }
+  }
+ ]
+}
