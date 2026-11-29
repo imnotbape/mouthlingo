@@ -214,3 +214,17 @@ def test_sentence_items_map_to_lesson_sounds():
         if "tatoeba" in it.tags:
             sounds = item_sounds(it, targets)
             assert sounds and all(s in targets for s in sounds), it.id
+
+
+def test_lesson_page_shows_tatoeba_source():
+    """레슨 화면 출처 한 줄: Tatoeba 문장 링크와 라이선스 링크가 들어간다."""
+    pytest.importorskip("PySide6")
+    from mouthlingo.ui.lesson_page import source_html
+
+    it = next(it for it in all_items() if "tatoeba" in it.tags)
+    line = source_html(it)
+    tid = it.id.split("tb", 1)[1]
+    assert line.startswith("출처: ")
+    assert f'href="https://tatoeba.org/sentences/show/{tid}"' in line
+    assert "creativecommons.org/licenses/by/2.0/fr" in line
+    assert source_html(get_items("en", Level.WORD)[0]) == ""
