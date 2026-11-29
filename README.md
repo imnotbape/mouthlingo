@@ -53,3 +53,21 @@ PyCharm에서는 폴더를 열고 `main.py`의 ▶ 버튼으로 실행합니다 
 pip install pytest
 pytest
 ```
+
+## 레슨 영상으로 목표 입모양 보정
+
+정면 발음 레슨 영상과 구간 주석(CSV/JSON: `start,end,language,sound`, 초 단위)으로
+소리별 입모양 특징을 뽑고, `data/targets.json` 수정안을 만듭니다.
+`sound`가 `neutral`인 구간은 무표정 입 폭 기준으로만 씁니다.
+
+```powershell
+python scripts/extract_video_features.py lesson.mp4 lesson_segments.csv
+```
+
+```powershell
+python scripts/update_targets.py results/lesson_summary.json
+```
+
+- 결과는 `results/`(git 제외)에 숫자만 저장합니다: `*_frames.csv`(프레임별), `*_summary.csv/json`(소리별 평균·표준편차). 영상 프레임·이미지는 저장하지 않습니다.
+- `update_targets.py`는 원본을 덮어쓰지 않고 `results/targets_proposed.json`에 쓰고 diff를 보여 줍니다. 확인 후 직접 옮깁니다.
+- 허용오차 = max(2σ, 0.05), 기존 값과는 `n / (n + 30)` 비율로 섞습니다 (`--k`, `--min-tol`, `--prior-frames`로 조정).
