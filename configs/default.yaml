@@ -9,6 +9,7 @@ model:
 
 preprocess:
   clahe_clip: 2.0
+  method: clahe          # clahe | global | none
   blur_threshold: 10.0   # FFT 흐림 판정 기준
 
 scoring:
@@ -18,7 +19,6 @@ scoring:
 languages: [ko, ja, en]
 
 levels:
-  - {id: 1, name: 기초 모음}
-  - {id: 2, name: 자음 입모양}
-  - {id: 3, name: 단어}
-  - {id: 4, name: 문장}
+  - {id: 1, name: 개별 소리}
+  - {id: 2, name: 단어}
+  - {id: 3, name: 짧은 문장}

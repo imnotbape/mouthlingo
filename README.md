@@ -7,14 +7,14 @@ MediaPipe 입술 랜드마크로 특징을 뽑고, 채점과 DTW 비교는 직�
 ## 폴더 구조
 
 ```
-main.py                 실행 진입점 (웹캠 + FPS, q로 종료)
+main.py                 실행 진입점 (PySide6 앱, --cv 는 OpenCV 창)
 configs/default.yaml    임계값, 카메라 번호, 레벨
 mouthlingo/
   vision/               input → preprocess → analysis → decision → output, pipeline.py가 연결
   learning/             언어별 소리·레벨·레슨
   services/             gemini.py, tts.py, mic.py
   storage/              SQLite
-  ui/                   화면 (라이브러리 미정)
+  ui/                   PySide6 화면 (프로필, 레슨, 리포트, 설정)
 models/                 face_landmarker.task
 data/ scripts/ notebooks/ tests/ cache/ results/
 ```
@@ -44,8 +44,18 @@ Invoke-WebRequest https://storage.googleapis.com/mediapipe-models/face_landmarke
 python main.py
 ```
 
-웹캠 창이 뜨고 왼쪽 위에 FPS가 나옵니다. `q`를 누르면 종료합니다.
-PyCharm에서는 폴더를 열고 `main.py`의 ▶ 버튼으로 실행합니다 (인터프리터: `.venv`).
+왼쪽 메뉴에서 프로필·레슨·리포트·설정을 고릅니다.
+
+1. **레슨**에서 언어와 레벨(Lv1 개별 소리, Lv2 단어, Lv3 짧은 문장)을 고르고 `레슨 시작`
+2. 처음 한 번은 입에 힘을 빼고 다문 채 1~2초 정면을 보면 무표정 입 폭을 잽니다 (프로필마다 저장)
+3. 문항을 소리로 들려준 뒤 화면의 점선(목표 입모양)을 따라 합니다
+   - Lv1: 목표 입모양을 잠깐 유지하면 통과, 8초가 지나면 최고 점수로 끝
+   - Lv2·3: 정해진 시간 동안 따라 하면 DTW로 소리별 점수를 냅니다
+4. 점수·판정·XP·코칭 문장이 나오고 `다음` / `다시 하기`로 진행합니다
+
+`.env`에 `GEMINI_API_KEY`가 있으면 Gemini 코칭과 TTS를 쓰고, 없으면 오프라인 문장과 pyttsx3 음성을 씁니다.
+기록은 `data/mouthlingo.db`(SQLite, 숫자만 저장)에 남고, 리포트에서 CSV로 내보낼 수 있습니다.
+예전 OpenCV 창으로 파이프라인만 보려면 `python main.py --cv` (q로 종료).
 
 ## 테스트
 

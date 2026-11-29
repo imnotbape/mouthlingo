@@ -1,27 +1,24 @@
-"""마우스링고 실행 진입점: 웹캠을 열고 FPS와 함께 화면 표시 (q로 종료)."""
+"""마우스링고 실행 진입점: PySide6 데스크톱 앱을 연다.
+
+    python main.py        앱 실행 (프로필 · 레슨 · 리포트 · 설정)
+    python main.py --cv   예전 OpenCV 창으로 파이프라인만 확인 (q로 종료)
+"""
+import sys
 import time
-from pathlib import Path
 
-import cv2
-import yaml
-
-from mouthlingo.vision.input import Camera
-from mouthlingo.vision.pipeline import Pipeline
-
-ROOT = Path(__file__).resolve().parent
+from mouthlingo.ui.context import load_config
 
 
-def load_config(path: Path = ROOT / "configs" / "default.yaml") -> dict:
-    with open(path, encoding="utf-8") as f:
-        return yaml.safe_load(f)
+def run_cv():
+    import cv2
 
+    from mouthlingo.vision.input import Camera
+    from mouthlingo.vision.pipeline import Pipeline
 
-def main():
     cfg = load_config()
     cam_cfg = cfg["camera"]
     cam = Camera(cam_cfg["index"], cam_cfg["width"], cam_cfg["height"])
     pipeline = Pipeline(cfg)
-
     prev, fps = time.perf_counter(), 0.0
     try:
         while True:
@@ -33,13 +30,22 @@ def main():
             now = time.perf_counter()
             fps = 0.9 * fps + 0.1 * (1.0 / max(now - prev, 1e-6))
             prev = now
-            cv2.imshow("Mouthlingo", pipeline.process(frame, fps))
+            cv2.imshow("Mouthlingo", pipeline.process(frame, fps=fps).image)
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
     finally:
         cam.release()
+        pipeline.close()
         cv2.destroyAllWindows()
 
 
+def main():
+    if "--cv" in sys.argv:
+        run_cv()
+        return 0
+    from mouthlingo.ui.main_window import run
+    return run(sys.argv)
+
+
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

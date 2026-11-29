@@ -1,0 +1,316 @@
+"""레슨 진행기: 무표정 보정 → 문항 제시 → 시도(실시간 판정 또는 녹화 후 DTW) → 결과.
+
+UI(Qt)와 분리된 순수 파이썬 상태 기계라서 합성 특징으로 테스트할 수 있다.
+UI는 프레임마다 feed() 를 부르고, phase 와 반환된 이벤트를 보고 화면을 바꾼다.
+
+레벨별 채점
+    Lv1 개별 소리 : SoundJudge(히스테리시스 + N프레임 유지)로 실시간 판정.
+                    통과하면 바로 끝, sound_timeout 초가 지나면 그동안 최고 점수로 끝.
+    Lv2 단어 / Lv3 문장 : viseme 수에 맞춘 시간 동안 특징을 모은 뒤 score_word(DTW).
+
+문항의 입모양 이름(open, spread, round ...)은 VISEME_SOUNDS 로 data/targets.json 의
+소리 id(ko:a, en:f ...)에 대응시킨다. Lv1 문항은 ITEM_SOUNDS 로 더 정확한 소리를 고른다.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import Enum
+
+import numpy as np
+
+from mouthlingo.learning.items import Item
+from mouthlingo.learning.levels import Grade, Level, grade_score
+from mouthlingo.learning.review import ReviewQueue
+from mouthlingo.vision.decision import (
+    FEATURE_NAMES, MouthFeatures, SoundJudge, SoundTarget, score_sound, score_word,
+)
+from mouthlingo.vision.features import NeutralCalibration
+
+FEATURE_LABELS = {"opening": "입 벌림", "width": "입 폭", "roundness": "입술 둥글기",
+                  "teeth": "치아·아랫입술"}
+
+# 입모양 이름 → 언어별 목표 소리 id
+VISEME_SOUNDS = {
+    "ko": {"open": "ko:a", "spread": "ko:i", "round": "ko:o", "neutral": "ko:eo",
+           "closed": "ko:m"},
+    "ja": {"open": "ja:a", "spread": "ja:i", "round": "ja:o", "neutral": "ja:u",
+           "closed": "ja:m"},
+    "en": {"open": "en:aa", "spread": "en:i", "round": "en:uw", "neutral": "en:ih",
+           "closed": "en:p", "teeth_on_lip": "en:f", "tongue_teeth": "en:th",
+           "teeth_close": "en:s", "lip_round_r": "en:r", "tongue_up": "en:l"},
+}
+
+# Lv1 문항 → 소리 id (입모양 이름보다 정확한 목표가 있을 때)
+ITEM_SOUNDS = {
+    "ko-s-a": "ko:a", "ko-s-i": "ko:i", "ko-s-u": "ko:u", "ko-s-eu": "ko:eu",
+    "ko-s-o": "ko:o", "ko-s-eo": "ko:eo",
+    "ja-s-a": "ja:a", "ja-s-i": "ja:i", "ja-s-u": "ja:u", "ja-s-e": "ja:e", "ja-s-o": "ja:o",
+    "en-s-f": "en:f", "en-s-p": "en:p", "en-s-v": "en:v", "en-s-b": "en:b",
+    "en-s-th": "en:th", "en-s-s": "en:s", "en-s-l": "en:l", "en-s-r": "en:r",
+}
+
+
+def item_sounds(item: Item, targets: dict[str, SoundTarget]) -> list[str]:
+    """문항의 목표 소리 id 목록. 대응이 없으면 KeyError."""
+    if item.level == Level.SOUND and item.id in ITEM_SOUNDS:
+        sounds = [ITEM_SOUNDS[item.id]]
+    else:
+        table = VISEME_SOUNDS[item.language]
+        sounds = [table[v] for v in item.key_visemes]
+    missing = [s for s in sounds if s not in targets]
+    if missing:
+        raise KeyError(f"targets.json 에 없는 소리: {missing}")
+    return sounds
+
+
+class Phase(str, Enum):
+    IDLE = "idle"
+    CALIBRATING = "calibrating"  # 무표정 입 폭 모으는 중
+    PROMPT = "prompt"            # 문항 보여 주고 듣는 중 (잠시 뒤 자동 시작)
+    ATTEMPT = "attempt"          # 따라 하는 중
+    RESULT = "result"            # 점수 표시, 다음/다시 기다림
+    DONE = "done"                # 레슨 끝
+
+
+@dataclass
+class AttemptResult:
+    """시도 한 번의 결과 (storage.record_attempt 에 그대로 넘길 수 있는 값)."""
+
+    item: Item
+    score: float
+    grade: Grade
+    wrong_segment: str | None
+    review_cleared: bool = False
+    features: dict = field(default_factory=dict)  # 숫자만 (평균 특징 등)
+    detail: str = ""
+
+
+class LessonRunner:
+    """레슨 한 번(같은 언어·레벨 문항들)을 진행한다.
+
+    시간 인자(now)는 초 단위 실수(time.perf_counter 등)를 바깥에서 넣는다.
+    """
+
+    def __init__(self, items: list[Item], targets: dict[str, SoundTarget],
+                 review: ReviewQueue | None = None, neutral_width: float | None = None,
+                 calib_seconds: float = 1.5, prompt_seconds: float = 1.5,
+                 sound_timeout: float = 8.0, hold_frames: int = 10,
+                 seconds_per_viseme: float = 0.7, extra_reviews: int = 3):
+        if not items:
+            raise ValueError("레슨 문항이 없습니다")
+        self.items = list(items)
+        self.targets = targets
+        self.review = review or ReviewQueue()
+        self.calibration = NeutralCalibration(calib_seconds)
+        if neutral_width is not None:
+            self.calibration.value = float(neutral_width)
+        self.prompt_seconds = prompt_seconds
+        self.sound_timeout = sound_timeout
+        self.hold_frames = hold_frames
+        self.seconds_per_viseme = seconds_per_viseme
+        self.max_turns = len(self.items) + extra_reviews
+
+        self.phase = Phase.IDLE
+        self.current: Item | None = None
+        self.sounds: list[str] = []
+        self.remaining = [it.id for it in self.items]
+        self.turns = 0
+        self.results: list[AttemptResult] = []
+        self.last_result: AttemptResult | None = None
+        self.live_score = 0.0
+        self.hold_progress = 0.0
+        self._by_id = {it.id: it for it in self.items}
+        self._t0 = 0.0
+        self._judge: SoundJudge | None = None
+        self._best = 0.0
+        self._seq: list[MouthFeatures] = []
+
+    # ------------------------------------------------------------ 상태 조회
+    @property
+    def neutral_width(self) -> float | None:
+        return self.calibration.value
+
+    @property
+    def is_word(self) -> bool:
+        return self.current is not None and self.current.level != Level.SOUND
+
+    @property
+    def progress(self) -> float:
+        """레슨 진행도 0~1 (푼 문항 수 기준)."""
+        done = len(self.items) - len(self.remaining)
+        return done / len(self.items)
+
+    def attempt_duration(self) -> float:
+        if self.is_word:
+            return self.seconds_per_viseme * len(self.sounds) + 0.8
+        return self.sound_timeout
+
+    def time_left(self, now: float) -> float:
+        if self.phase == Phase.ATTEMPT:
+            return max(0.0, self.attempt_duration() - (now - self._t0))
+        if self.phase == Phase.PROMPT:
+            return max(0.0, self.prompt_seconds - (now - self._t0))
+        return 0.0
+
+    def current_index(self, now: float) -> int:
+        """지금 따라 해야 할 viseme 위치. 단어는 시간에 따라 넘어간다."""
+        if not (self.is_word and self.phase == Phase.ATTEMPT) or not self.sounds:
+            return 0
+        k = int((now - self._t0 - 0.4) / self.seconds_per_viseme)
+        return int(np.clip(k, 0, len(self.sounds) - 1))
+
+    def current_target(self, now: float) -> np.ndarray | None:
+        """화면에 겹쳐 그릴 목표 입모양 평균."""
+        if self.current is None or self.phase not in (Phase.PROMPT, Phase.ATTEMPT):
+            return None
+        return self.targets[self.sounds[self.current_index(now)]].mean
+
+    # ------------------------------------------------------------ 진행
+    def start(self, now: float) -> Phase:
+        if self.calibration.done:
+            self._next_item(now)
+        else:
+            self.calibration.reset()
+            self.phase = Phase.CALIBRATING
+            self._t0 = now
+        return self.phase
+
+    def recalibrate(self, now: float) -> None:
+        self.calibration.reset()
+        self.phase = Phase.CALIBRATING
+        self._t0 = now
+
+    def _next_item(self, now: float) -> None:
+        if self.turns >= self.max_turns or (not self.remaining and len(self.review) == 0):
+            self.phase, self.current = Phase.DONE, None
+            return
+        item_id = self.review.next_item(self.remaining)
+        if item_id is None or item_id not in self._by_id:
+            self.phase, self.current = Phase.DONE, None
+            return
+        self.current = self._by_id[item_id]
+        self.sounds = item_sounds(self.current, self.targets)
+        self._begin_prompt(now)
+
+    def _begin_prompt(self, now: float) -> None:
+        self.phase = Phase.PROMPT
+        self._t0 = now
+        self.live_score = 0.0
+        self.hold_progress = 0.0
+
+    def _begin_attempt(self, now: float) -> None:
+        self.phase = Phase.ATTEMPT
+        self._t0 = now
+        self._best = 0.0
+        self._seq = []
+        self._judge = None
+        if not self.is_word:
+            self._judge = SoundJudge(self.targets[self.sounds[0]], hold_frames=self.hold_frames)
+
+    def retry(self, now: float) -> None:
+        """같은 문항을 다시 한다 (결과 화면에서)."""
+        if self.current is not None:
+            self._begin_prompt(now)
+
+    def next(self, now: float) -> Phase:
+        """결과 화면에서 다음 문항으로."""
+        self._next_item(now)
+        return self.phase
+
+    def skip_prompt(self, now: float) -> None:
+        """듣기 단계를 건너뛰고 바로 시작."""
+        if self.phase == Phase.PROMPT:
+            self._begin_attempt(now)
+
+    def feed(self, lip, mouth: MouthFeatures | None, now: float) -> str | None:
+        """프레임 하나를 넣는다. 상태가 바뀌면 이벤트 이름을 돌려준다.
+
+        이벤트: "calibrated", "attempt", "result"
+        """
+        if self.phase == Phase.CALIBRATING:
+            if self.calibration.add(lip, now):
+                self._next_item(now)
+                return "calibrated"
+            return None
+
+        if self.phase == Phase.PROMPT:
+            if now - self._t0 >= self.prompt_seconds:
+                self._begin_attempt(now)
+                return "attempt"
+            return None
+
+        if self.phase != Phase.ATTEMPT:
+            return None
+
+        elapsed = now - self._t0
+        if self.is_word:
+            if mouth is not None:
+                self._seq.append(mouth)
+            if elapsed >= self.attempt_duration():
+                self._finish_word()
+                return "result"
+            return None
+
+        state = self._judge.update(mouth)
+        self.live_score = state.score
+        self.hold_progress = state.progress
+        if state.state == "holding" or state.state == "passed":
+            self._best = max(self._best, state.score)
+        else:
+            self._best = max(self._best, min(state.score, 69.0))
+        if state.state == "passed":
+            self._finish_sound(passed=True, raw=state.raw)
+            return "result"
+        if elapsed >= self.sound_timeout:
+            self._finish_sound(passed=False, raw=state.raw)
+            return "result"
+        return None
+
+    # ------------------------------------------------------------ 채점 마무리
+    def _record(self, score: float, wrong: str | None, features: dict, detail: str) -> None:
+        score = float(np.clip(score, 0.0, 100.0))
+        cleared = self.review.record(self.current.id, score)
+        if self.current.id in self.remaining:
+            self.remaining.remove(self.current.id)
+        self.turns += 1
+        res = AttemptResult(self.current, score, grade_score(score), wrong, cleared,
+                            features, detail)
+        self.results.append(res)
+        self.last_result = res
+        self.phase = Phase.RESULT
+
+    def _finish_sound(self, passed: bool, raw) -> None:
+        score = max(self._best, 70.0) if passed else self._best
+        wrong = None
+        if not passed and np.all(np.isfinite(raw.z)):
+            wrong = FEATURE_LABELS[raw.worst_feature]
+        elif not passed:
+            wrong = "얼굴 인식"
+        self._record(score, wrong, {"sound": self.sounds[0]},
+                     "핵심 입모양 유지 성공" if passed else "시간 안에 입모양을 유지하지 못함")
+
+    def _finish_word(self) -> None:
+        if len(self._seq) < max(5, len(self.sounds)):
+            self._record(0.0, "얼굴 인식", {"frames": len(self._seq)},
+                         "얼굴이 충분히 보이지 않았어요")
+            return
+        seq = np.array([f.to_array() for f in self._seq])
+        key = [i for i in range(len(self.sounds))]
+        ws = score_word(seq, self.sounds, self.targets, key=key, word=self.current.id)
+        worst = ws.worst_segment
+        wrong = worst.label if worst is not None and (not ws.passed or worst.score < 70) else None
+        feats = {"frames": len(seq), "mean": seq.mean(axis=0).round(4).tolist(),
+                 "segments": [round(s.score, 1) for s in ws.segments]}
+        detail = " / ".join(f"{s.label} {s.score:.0f}" for s in ws.segments)
+        self._record(ws.score, wrong, feats, detail)
+
+
+def summarize_live(mouth: MouthFeatures | None, target: SoundTarget) -> float:
+    """단어 모드에서 화면에 보여 줄 현재 프레임 점수 (참고용)."""
+    if mouth is None:
+        return 0.0
+    return score_sound(mouth, target).score
+
+
+__all__ = ["AttemptResult", "FEATURE_LABELS", "FEATURE_NAMES", "ITEM_SOUNDS", "LessonRunner",
+           "Phase", "VISEME_SOUNDS", "item_sounds", "summarize_live"]

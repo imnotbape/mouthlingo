@@ -1,0 +1,385 @@
+"""레슨 화면: 가운데 웹캠(목표 입모양 오버레이), 오른쪽 문항·점수·피드백, 아래 진행도/XP."""
+from __future__ import annotations
+
+import time
+from datetime import date
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QFont, QPixmap
+from PySide6.QtWidgets import (
+    QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QPushButton,
+    QSizePolicy, QVBoxLayout, QWidget,
+)
+
+from mouthlingo import storage
+from mouthlingo.learning import get_items
+from mouthlingo.learning.lesson import LessonRunner, Phase, summarize_live
+from mouthlingo.learning.levels import LANGUAGES, Grade
+from mouthlingo.learning.rewards import current_streak
+from mouthlingo.services import gemini
+from mouthlingo.ui.tasks import run_async, speak_async
+from mouthlingo.vision.features import DEFAULT_NEUTRAL_WIDTH
+
+LANG_LABELS = {"ko": "한국어", "ja": "일본어", "en": "영어"}
+GRADE_TEXT = {Grade.PASS: ("통과!", "#1b9e48"), Grade.ALMOST: ("아쉬워요", "#d08a00"),
+              Grade.RETRY: ("다시 해 봐요", "#d0342c")}
+XP_PER_LEVEL = 100
+
+
+def big_font(size: int, bold: bool = True) -> QFont:
+    f = QFont()
+    f.setPointSize(size)
+    f.setBold(bold)
+    return f
+
+
+class VideoLabel(QLabel):
+    """비율을 유지하며 크기에 맞춰 영상을 보여 준다."""
+
+    def __init__(self):
+        super().__init__("카메라 준비 중…")
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setMinimumSize(480, 270)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.setStyleSheet("background:#111; color:#ccc; border-radius:8px;")
+
+    def show_image(self, img) -> None:
+        pix = QPixmap.fromImage(img).scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                                            Qt.TransformationMode.SmoothTransformation)
+        self.setPixmap(pix)
+
+
+class LessonPage(QWidget):
+    progress_changed = Signal()  # XP·연속 학습이 바뀜 (다른 화면 갱신용)
+
+    def __init__(self, ctx):
+        super().__init__()
+        self.ctx = ctx
+        self.runner: LessonRunner | None = None
+        self.session_id: int | None = None
+        self._feedback_token = 0
+        self._build()
+        self.refresh_progress()
+
+    # ------------------------------------------------------------ 화면 구성
+    def _build(self):
+        top = QHBoxLayout()
+        self.lang_box = QComboBox()
+        for code in LANGUAGES:
+            self.lang_box.addItem(LANG_LABELS[code], code)
+        self.lang_box.setCurrentIndex(LANGUAGES.index(self.ctx.settings.get("language", "ko")))
+        self.level_box = QComboBox()
+        for lv in self.ctx.levels():
+            self.level_box.addItem(f"Lv{lv['id']} {lv['name']}", lv["id"])
+        self.level_box.setCurrentIndex(max(0, int(self.ctx.settings.get("level", 1)) - 1))
+        self.start_btn = QPushButton("레슨 시작")
+        self.start_btn.clicked.connect(self.start_lesson)
+        self.stop_btn = QPushButton("그만하기")
+        self.stop_btn.clicked.connect(self.stop_lesson)
+        self.calib_btn = QPushButton("무표정 다시 보정")
+        self.calib_btn.clicked.connect(self.recalibrate)
+        for w in (QLabel("언어"), self.lang_box, QLabel("레벨"), self.level_box,
+                  self.start_btn, self.stop_btn, self.calib_btn):
+            top.addWidget(w)
+        top.addStretch(1)
+        self.fps_label = QLabel("FPS -")
+        top.addWidget(self.fps_label)
+
+        self.video = VideoLabel()
+
+        side = QVBoxLayout()
+        self.phase_label = QLabel("‘레슨 시작’을 누르세요")
+        self.phase_label.setWordWrap(True)
+        self.item_label = QLabel("")
+        self.item_label.setFont(big_font(30))
+        self.item_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.item_label.setWordWrap(True)
+        self.reading_label = QLabel("")
+        self.reading_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.hint_label = QLabel("")
+        self.hint_label.setWordWrap(True)
+        self.hint_label.setStyleSheet("color:#555;")
+        self.timer_bar = QProgressBar()
+        self.timer_bar.setTextVisible(False)
+        self.timer_bar.setMaximumHeight(10)
+        self.score_label = QLabel("--")
+        self.score_label.setFont(big_font(40))
+        self.score_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.grade_label = QLabel("")
+        self.grade_label.setFont(big_font(16))
+        self.grade_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.detail_label = QLabel("")
+        self.detail_label.setWordWrap(True)
+        self.detail_label.setStyleSheet("color:#666;")
+        self.feedback_label = QLabel("")
+        self.feedback_label.setWordWrap(True)
+        self.feedback_label.setFrameShape(QFrame.Shape.StyledPanel)
+        self.feedback_label.setMinimumHeight(70)
+        self.feedback_label.setAlignment(Qt.AlignmentFlag.AlignTop)
+
+        btns = QGridLayout()
+        self.listen_btn = QPushButton("🔊 다시 듣기")
+        self.listen_btn.clicked.connect(self.speak_item)
+        self.go_btn = QPushButton("바로 시작")
+        self.go_btn.clicked.connect(self.skip_prompt)
+        self.retry_btn = QPushButton("다시 하기")
+        self.retry_btn.clicked.connect(self.retry_item)
+        self.next_btn = QPushButton("다음 ▶")
+        self.next_btn.clicked.connect(self.next_item)
+        btns.addWidget(self.listen_btn, 0, 0)
+        btns.addWidget(self.go_btn, 0, 1)
+        btns.addWidget(self.retry_btn, 1, 0)
+        btns.addWidget(self.next_btn, 1, 1)
+
+        for w in (self.phase_label, self.item_label, self.reading_label, self.hint_label,
+                  self.timer_bar, self.score_label, self.grade_label, self.detail_label,
+                  self.feedback_label):
+            side.addWidget(w)
+        side.addLayout(btns)
+        side.addStretch(1)
+        side_w = QWidget()
+        side_w.setLayout(side)
+        side_w.setFixedWidth(340)
+
+        middle = QHBoxLayout()
+        middle.addWidget(self.video, 1)
+        middle.addWidget(side_w)
+
+        bottom = QHBoxLayout()
+        self.lesson_bar = QProgressBar()
+        self.lesson_bar.setFormat("레슨 %p%")
+        self.xp_bar = QProgressBar()
+        self.xp_bar.setMaximum(XP_PER_LEVEL)
+        self.xp_label = QLabel("")
+        self.xp_label.setFont(big_font(11))
+        bottom.addWidget(QLabel("진행"))
+        bottom.addWidget(self.lesson_bar, 2)
+        bottom.addWidget(self.xp_label)
+        bottom.addWidget(self.xp_bar, 1)
+
+        root = QVBoxLayout(self)
+        root.addLayout(top)
+        root.addLayout(middle, 1)
+        root.addLayout(bottom)
+        self._update_buttons()
+
+    # ------------------------------------------------------------ 진행도
+    def refresh_progress(self):
+        p = storage.get_progress(self.ctx.conn, self.ctx.user.id)
+        streak = current_streak(p.streak, p.last_active_day, date.today())
+        self.xp_label.setText(f"{self.ctx.user.name} · Lv.{p.xp // XP_PER_LEVEL + 1} · "
+                              f"XP {p.xp} · 🔥 {streak}일 연속")
+        self.xp_bar.setValue(p.xp % XP_PER_LEVEL)
+        self.xp_bar.setFormat(f"다음 레벨까지 {XP_PER_LEVEL - p.xp % XP_PER_LEVEL} XP")
+
+    def _update_buttons(self):
+        phase = self.runner.phase if self.runner else Phase.IDLE
+        active = phase not in (Phase.IDLE, Phase.DONE)
+        self.start_btn.setEnabled(not active)
+        self.stop_btn.setEnabled(active)
+        self.lang_box.setEnabled(not active)
+        self.level_box.setEnabled(not active)
+        self.listen_btn.setEnabled(self.runner is not None and self.runner.current is not None)
+        self.go_btn.setEnabled(phase == Phase.PROMPT)
+        self.retry_btn.setEnabled(phase == Phase.RESULT)
+        self.next_btn.setEnabled(phase == Phase.RESULT)
+
+    # ------------------------------------------------------------ 레슨 조작
+    def start_lesson(self):
+        lang = self.lang_box.currentData()
+        level = int(self.level_box.currentData())
+        self.ctx.settings.update(language=lang, level=level)
+        self.ctx.save_settings()
+        items = get_items(lang, level)
+        review = storage.load_review_queue(self.ctx.conn, self.ctx.user.id, lang)
+        self.runner = LessonRunner(items, self.ctx.targets, review,
+                                   neutral_width=self.ctx.neutral_width(), prompt_seconds=2.5)
+        self.session_id = storage.start_session(self.ctx.conn, self.ctx.user.id, lang, level)
+        now = time.perf_counter()
+        phase = self.runner.start(now)
+        if phase == Phase.PROMPT:
+            self._apply_neutral()
+            self._on_prompt()
+        self._clear_result()
+        self._update_buttons()
+
+    def stop_lesson(self):
+        self.stop_lesson_quiet()
+        self.runner = None
+        self.phase_label.setText("레슨을 멈췄어요. ‘레슨 시작’으로 다시 시작해요.")
+        self.item_label.setText("")
+        self.reading_label.setText("")
+        self.hint_label.setText("")
+        self._update_buttons()
+
+    def recalibrate(self):
+        self.ctx.set_neutral_width(None)
+        if self.runner is not None:
+            self.runner.recalibrate(time.perf_counter())
+        else:
+            self.phase_label.setText("다음 레슨을 시작할 때 무표정 입 폭을 다시 잽니다.")
+        self._update_buttons()
+
+    def skip_prompt(self):
+        if self.runner:
+            self.runner.skip_prompt(time.perf_counter())
+            self._update_buttons()
+
+    def retry_item(self):
+        if self.runner:
+            self.runner.retry(time.perf_counter())
+            self._clear_result()
+            self._on_prompt()
+
+    def next_item(self):
+        if not self.runner:
+            return
+        phase = self.runner.next(time.perf_counter())
+        self._clear_result()
+        if phase == Phase.PROMPT:
+            self._on_prompt()
+        elif phase == Phase.DONE:
+            self._on_done()
+        self._update_buttons()
+
+    def speak_item(self):
+        if self.runner and self.runner.current and self.ctx.settings.get("use_tts", True):
+            speak_async(self.runner.current.text, self.runner.current.language)
+
+    # ------------------------------------------------------------ 상태 변화
+    def _apply_neutral(self):
+        if self.ctx.pipeline is not None and self.runner and self.runner.neutral_width:
+            self.ctx.pipeline.neutral_width = self.runner.neutral_width
+
+    def _on_prompt(self):
+        it = self.runner.current
+        self.item_label.setText(it.text)
+        self.reading_label.setText(it.reading)
+        self.hint_label.setText(f"💡 {it.hint}" if it.hint else "")
+        self.phase_label.setText("잘 듣고 화면의 점선 입모양을 따라 할 준비를 하세요")
+        self.lesson_bar.setValue(int(self.runner.progress * 100))
+        self.speak_item()
+        self._update_buttons()
+
+    def _on_done(self):
+        rs = self.runner.results
+        avg = sum(r.score for r in rs) / len(rs) if rs else 0
+        passed = sum(r.grade == Grade.PASS for r in rs)
+        self.phase_label.setText(f"레슨 완료! {len(rs)}문항, 통과 {passed}개, 평균 {avg:.0f}점")
+        self.item_label.setText("🎉")
+        self.reading_label.setText("")
+        self.hint_label.setText("")
+        self.lesson_bar.setValue(100)
+        self.stop_lesson_quiet()
+
+    def stop_lesson_quiet(self):
+        if self.session_id is not None:
+            storage.end_session(self.ctx.conn, self.session_id)
+            self.session_id = None
+        if self.runner is not None:
+            storage.save_review_queue(self.ctx.conn, self.ctx.user.id,
+                                      self.ctx.settings["language"], self.runner.review)
+        if self.ctx.pipeline is not None:
+            self.ctx.pipeline.target_mean = None
+
+    def _clear_result(self):
+        self.score_label.setText("--")
+        self.score_label.setStyleSheet("")
+        self.grade_label.setText("")
+        self.detail_label.setText("")
+        self.feedback_label.setText("")
+
+    def _on_result(self):
+        r = self.runner.last_result
+        lang = r.item.language
+        attempt = storage.record_attempt(
+            self.ctx.conn, self.ctx.user.id, lang, int(r.item.level), r.item.id, r.score,
+            wrong_segment=r.wrong_segment, features=r.features, session_id=self.session_id,
+            review_cleared=r.review_cleared)
+        storage.save_review_queue(self.ctx.conn, self.ctx.user.id, lang, self.runner.review)
+        text, color = GRADE_TEXT[r.grade]
+        self.score_label.setText(f"{r.score:.0f}")
+        self.score_label.setStyleSheet(f"color:{color};")
+        self.grade_label.setText(f"{text}  +{attempt.xp} XP")
+        self.grade_label.setStyleSheet(f"color:{color};")
+        detail = r.detail
+        if r.wrong_segment:
+            detail += f"\n다시 볼 부분: {r.wrong_segment}"
+        self.detail_label.setText(detail)
+        self.phase_label.setText("‘다음’ 또는 ‘다시 하기’를 누르세요")
+        self.lesson_bar.setValue(int(self.runner.progress * 100))
+        self.feedback_label.setText(gemini.offline_feedback(r.item.text, r.score, r.wrong_segment))
+        if self.ctx.settings.get("use_gemini", True) and gemini.is_available():
+            self._feedback_token += 1
+            token = self._feedback_token
+            self.feedback_label.setText(self.feedback_label.text() + "\n(Gemini 코칭 받는 중…)")
+            run_async(gemini.feedback_text, r.item.text, r.score, r.wrong_segment, lang,
+                      callback=lambda res, t=token, fb=self.feedback_label.text(): self._on_feedback(t, res, fb))
+        self.refresh_progress()
+        self.progress_changed.emit()
+
+    def _on_feedback(self, token, result, fallback):
+        if token != self._feedback_token:
+            return  # 이미 다른 문항으로 넘어감
+        if isinstance(result, str) and result.strip():
+            self.feedback_label.setText(result.strip())
+        else:
+            self.feedback_label.setText(fallback.split("\n(Gemini")[0])
+
+    # ------------------------------------------------------------ 프레임
+    def on_frame(self, img, res, fps: float):
+        self.video.show_image(img)
+        self.fps_label.setText(f"FPS {fps:.1f}" + ("  ⚠ 흐림" if res.blurry else ""))
+        if self.runner is None:
+            return
+        now = time.perf_counter()
+        r = self.runner
+        if self.ctx.pipeline is not None:
+            self.ctx.pipeline.target_mean = r.current_target(now)
+        event = r.feed(res.lip, res.mouth, now)
+
+        if event == "calibrated":
+            self.ctx.set_neutral_width(r.neutral_width)
+            self._apply_neutral()
+            if r.phase == Phase.PROMPT:
+                self._on_prompt()
+            elif r.phase == Phase.DONE:
+                self._on_done()
+        elif event == "attempt":
+            self._update_buttons()
+        elif event == "result":
+            self._on_result()
+            self._update_buttons()
+
+        if r.phase == Phase.CALIBRATING:
+            msg = "입에 힘을 빼고 다문 채 정면을 봐 주세요 (무표정 기준 재는 중)"
+            if res.lip is None:
+                msg = "얼굴이 보이지 않아요. 카메라 정면에 앉아 주세요."
+            self.phase_label.setText(msg)
+            self.item_label.setText("😐")
+            self.timer_bar.setValue(int(r.calibration.progress(now) * 100))
+        elif r.phase == Phase.PROMPT:
+            self.timer_bar.setValue(int(100 * (1 - r.time_left(now) / r.prompt_seconds)))
+        elif r.phase == Phase.ATTEMPT:
+            left = r.time_left(now)
+            dur = r.attempt_duration()
+            self.timer_bar.setValue(int(100 * (1 - left / dur)))
+            if r.is_word:
+                k = r.current_index(now)
+                target = self.ctx.targets[r.sounds[k]]
+                live = summarize_live(res.mouth, target)
+                self.phase_label.setText(f"지금 따라 하세요! ({k + 1}/{len(r.sounds)} "
+                                         f"{target.label})  {left:.1f}초")
+                self.score_label.setText(f"{live:.0f}")
+            else:
+                hold = int(r.hold_progress * 100)
+                self.phase_label.setText(f"입모양을 맞추고 유지하세요! 유지 {hold}%  ({left:.0f}초)")
+                self.score_label.setText(f"{r.live_score:.0f}")
+            if res.lip is None:
+                self.phase_label.setText("얼굴이 보이지 않아요!")
+        elif r.phase == Phase.RESULT:
+            self.timer_bar.setValue(100)
+
+    def neutral_text(self) -> str:
+        v = self.ctx.neutral_width()
+        return f"{v:.3f}" if v else f"보정 전 (기본값 {DEFAULT_NEUTRAL_WIDTH})"
