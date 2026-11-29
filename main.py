@@ -46,9 +46,7 @@ def enable_crash_log():
     path = Path(__file__).resolve().parent / "results" / "crash.log"
     path.parent.mkdir(exist_ok=True)
     f = open(path, "a", encoding="utf-8")
-    f.write(f"
-=== {time.strftime('%Y-%m-%d %H:%M:%S')} 실행 ===
-")
+    f.write(f"{chr(10)}=== {time.strftime('%Y-%m-%d %H:%M:%S')} 실행 ==={chr(10)}")
     f.flush()
     faulthandler.enable(file=f, all_threads=True)
     return f
