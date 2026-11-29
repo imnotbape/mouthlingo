@@ -1,0 +1,149 @@
+{
+  "_설명": "단어 모드 viseme 시퀀스. key는 반드시 맞아야 하는 핵심 viseme(시퀀스 안의 위치, 0부터).",
+  "words": {
+    "ko:아이": {
+      "visemes": [
+        "ko:a",
+        "ko:i"
+      ],
+      "key": [
+        0,
+        1
+      ]
+    },
+    "ko:오이": {
+      "visemes": [
+        "ko:o",
+        "ko:i"
+      ],
+      "key": [
+        0
+      ]
+    },
+    "ko:우유": {
+      "visemes": [
+        "ko:u",
+        "ko:i",
+        "ko:u"
+      ],
+      "key": [
+        0,
+        2
+      ]
+    },
+    "ko:아우": {
+      "visemes": [
+        "ko:a",
+        "ko:u"
+      ],
+      "key": [
+        1
+      ]
+    },
+    "ja:あい": {
+      "visemes": [
+        "ja:a",
+        "ja:i"
+      ],
+      "key": [
+        0
+      ]
+    },
+    "ja:うえ": {
+      "visemes": [
+        "ja:u",
+        "ja:e"
+      ],
+      "key": [
+        0
+      ]
+    },
+    "ja:あお": {
+      "visemes": [
+        "ja:a",
+        "ja:o"
+      ],
+      "key": [
+        1
+      ]
+    },
+    "en:five": {
+      "visemes": [
+        "en:f",
+        "en:aa",
+        "en:i",
+        "en:v"
+      ],
+      "key": [
+        0,
+        3
+      ]
+    },
+    "en:very": {
+      "visemes": [
+        "en:v",
+        "en:e",
+        "en:r",
+        "en:i"
+      ],
+      "key": [
+        0,
+        2
+      ]
+    },
+    "en:we": {
+      "visemes": [
+        "en:w",
+        "en:i"
+      ],
+      "key": [
+        0
+      ]
+    },
+    "en:think": {
+      "visemes": [
+        "en:th",
+        "en:ih"
+      ],
+      "key": [
+        0
+      ]
+    },
+    "en:light": {
+      "visemes": [
+        "en:l",
+        "en:aa",
+        "en:i"
+      ],
+      "key": [
+        0
+      ]
+    },
+    "en:right": {
+      "visemes": [
+        "en:r",
+        "en:aa",
+        "en:i"
+      ],
+      "key": [
+        0
+      ]
+    },
+    "en:bat": {
+      "visemes": [
+        "en:ae"
+      ],
+      "key": [
+        0
+      ]
+    },
+    "en:bet": {
+      "visemes": [
+        "en:e"
+      ],
+      "key": [
+        0
+      ]
+    }
+  }
+}
