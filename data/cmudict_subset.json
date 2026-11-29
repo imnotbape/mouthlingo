@@ -1,0 +1,866 @@
+{
+ "_source": "CMU Pronouncing Dictionary (cmudict.dict), https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict",
+ "_license": "BSD-2-Clause 형식. 아래 원문 저작권 고지를 유지해야 함.\nCopyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions\nare met:\n\n1. Redistributions of source code must retain the above copyright\n   notice, this list of conditions and the following disclaimer.\n   The contents of this file are deemed to be source code.\n\n2. Redistributions in binary form must reproduce the above copyright\n   notice, this list of conditions and the following disclaimer in\n   the documentation and/or other materials provided with the\n   distribution.\n\nThis work was supported in part by funding from the Defense Advanced\nResearch Projects Agency, the Office of Naval Research and the National\nScience Foundation of the United States of America, and by member\ncompanies of the Carnegie Mellon Sphinx Speech Consortium. We acknowledge\nthe contributions of many volunteers to the expansion and improvement of\nthis dictionary.\n\nTHIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY ``AS IS'' AND\nANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,\nTHE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR\nPURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY\nNOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,\nSPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT\nLIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,\nDATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY\nTHEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n",
+ "_설명": "앱에서 쓰는 단어만 뽑은 부분 사전. 발음은 ARPAbet, 모음 뒤 숫자는 강세. scripts/fetch_cmudict.py로 다시 만든다.",
+ "words": {
+  "alive": [
+   [
+    "AH0",
+    "L",
+    "AY1",
+    "V"
+   ]
+  ],
+  "almost": [
+   [
+    "AO1",
+    "L",
+    "M",
+    "OW2",
+    "S",
+    "T"
+   ]
+  ],
+  "are": [
+   [
+    "AA1",
+    "R"
+   ],
+   [
+    "ER0"
+   ]
+  ],
+  "at": [
+   [
+    "AE1",
+    "T"
+   ]
+  ],
+  "b": [
+   [
+    "B",
+    "IY1"
+   ]
+  ],
+  "bag": [
+   [
+    "B",
+    "AE1",
+    "G"
+   ]
+  ],
+  "bat": [
+   [
+    "B",
+    "AE1",
+    "T"
+   ]
+  ],
+  "battery": [
+   [
+    "B",
+    "AE1",
+    "T",
+    "ER0",
+    "IY0"
+   ]
+  ],
+  "be": [
+   [
+    "B",
+    "IY1"
+   ],
+   [
+    "B",
+    "IY0"
+   ]
+  ],
+  "bed": [
+   [
+    "B",
+    "EH1",
+    "D"
+   ]
+  ],
+  "berry": [
+   [
+    "B",
+    "EH1",
+    "R",
+    "IY0"
+   ]
+  ],
+  "bet": [
+   [
+    "B",
+    "EH1",
+    "T"
+   ]
+  ],
+  "bloom": [
+   [
+    "B",
+    "L",
+    "UW1",
+    "M"
+   ]
+  ],
+  "book": [
+   [
+    "B",
+    "UH1",
+    "K"
+   ]
+  ],
+  "both": [
+   [
+    "B",
+    "OW1",
+    "TH"
+   ]
+  ],
+  "bought": [
+   [
+    "B",
+    "AA1",
+    "T"
+   ],
+   [
+    "B",
+    "AO1",
+    "T"
+   ]
+  ],
+  "broken": [
+   [
+    "B",
+    "R",
+    "OW1",
+    "K",
+    "AH0",
+    "N"
+   ]
+  ],
+  "clock": [
+   [
+    "K",
+    "L",
+    "AA1",
+    "K"
+   ]
+  ],
+  "coffee": [
+   [
+    "K",
+    "AA1",
+    "F",
+    "IY0"
+   ],
+   [
+    "K",
+    "AO1",
+    "F",
+    "IY0"
+   ]
+  ],
+  "don't": [
+   [
+    "D",
+    "OW1",
+    "N",
+    "T"
+   ],
+   [
+    "D",
+    "OW1",
+    "N"
+   ]
+  ],
+  "door": [
+   [
+    "D",
+    "AO1",
+    "R"
+   ]
+  ],
+  "down": [
+   [
+    "D",
+    "AW1",
+    "N"
+   ]
+  ],
+  "everyone": [
+   [
+    "EH1",
+    "V",
+    "R",
+    "IY0",
+    "W",
+    "AH2",
+    "N"
+   ]
+  ],
+  "everything's": [
+   [
+    "EH1",
+    "V",
+    "R",
+    "IY0",
+    "TH",
+    "IH2",
+    "NG",
+    "Z"
+   ]
+  ],
+  "f": [
+   [
+    "EH1",
+    "F"
+   ]
+  ],
+  "fan": [
+   [
+    "F",
+    "AE1",
+    "N"
+   ]
+  ],
+  "father": [
+   [
+    "F",
+    "AA1",
+    "DH",
+    "ER0"
+   ]
+  ],
+  "fell": [
+   [
+    "F",
+    "EH1",
+    "L"
+   ]
+  ],
+  "five": [
+   [
+    "F",
+    "AY1",
+    "V"
+   ]
+  ],
+  "flat": [
+   [
+    "F",
+    "L",
+    "AE1",
+    "T"
+   ]
+  ],
+  "flowers": [
+   [
+    "F",
+    "L",
+    "AW1",
+    "ER0",
+    "Z"
+   ]
+  ],
+  "full": [
+   [
+    "F",
+    "UH1",
+    "L"
+   ]
+  ],
+  "gift": [
+   [
+    "G",
+    "IH1",
+    "F",
+    "T"
+   ]
+  ],
+  "good": [
+   [
+    "G",
+    "UH1",
+    "D"
+   ],
+   [
+    "G",
+    "IH0",
+    "D"
+   ]
+  ],
+  "home": [
+   [
+    "HH",
+    "OW1",
+    "M"
+   ]
+  ],
+  "i": [
+   [
+    "AY1"
+   ]
+  ],
+  "i'll": [
+   [
+    "AY1",
+    "L"
+   ]
+  ],
+  "i've": [
+   [
+    "AY1",
+    "V"
+   ]
+  ],
+  "is": [
+   [
+    "IH1",
+    "Z"
+   ],
+   [
+    "IH0",
+    "Z"
+   ]
+  ],
+  "it": [
+   [
+    "IH1",
+    "T"
+   ],
+   [
+    "IH0",
+    "T"
+   ]
+  ],
+  "l": [
+   [
+    "EH1",
+    "L"
+   ]
+  ],
+  "learned": [
+   [
+    "L",
+    "ER1",
+    "N",
+    "D"
+   ],
+   [
+    "L",
+    "ER1",
+    "N",
+    "IH0",
+    "D"
+   ]
+  ],
+  "leave": [
+   [
+    "L",
+    "IY1",
+    "V"
+   ]
+  ],
+  "left": [
+   [
+    "L",
+    "EH1",
+    "F",
+    "T"
+   ]
+  ],
+  "let's": [
+   [
+    "L",
+    "EH1",
+    "T",
+    "S"
+   ]
+  ],
+  "light": [
+   [
+    "L",
+    "AY1",
+    "T"
+   ]
+  ],
+  "many": [
+   [
+    "M",
+    "EH1",
+    "N",
+    "IY0"
+   ]
+  ],
+  "move": [
+   [
+    "M",
+    "UW1",
+    "V"
+   ]
+  ],
+  "much": [
+   [
+    "M",
+    "AH1",
+    "CH"
+   ]
+  ],
+  "my": [
+   [
+    "M",
+    "AY1"
+   ]
+  ],
+  "never": [
+   [
+    "N",
+    "EH1",
+    "V",
+    "ER0"
+   ]
+  ],
+  "normal": [
+   [
+    "N",
+    "AO1",
+    "R",
+    "M",
+    "AH0",
+    "L"
+   ]
+  ],
+  "open": [
+   [
+    "OW1",
+    "P",
+    "AH0",
+    "N"
+   ]
+  ],
+  "overslept": [
+   [
+    "OW2",
+    "V",
+    "ER0",
+    "S",
+    "L",
+    "EH1",
+    "P",
+    "T"
+   ]
+  ],
+  "p": [
+   [
+    "P",
+    "IY1"
+   ]
+  ],
+  "painted": [
+   [
+    "P",
+    "EY1",
+    "N",
+    "T",
+    "IH0",
+    "D"
+   ]
+  ],
+  "pan": [
+   [
+    "P",
+    "AE1",
+    "N"
+   ]
+  ],
+  "pass": [
+   [
+    "P",
+    "AE1",
+    "S"
+   ]
+  ],
+  "pies": [
+   [
+    "P",
+    "AY1",
+    "Z"
+   ]
+  ],
+  "plants": [
+   [
+    "P",
+    "L",
+    "AE1",
+    "N",
+    "T",
+    "S"
+   ]
+  ],
+  "please": [
+   [
+    "P",
+    "L",
+    "IY1",
+    "Z"
+   ]
+  ],
+  "r": [
+   [
+    "AA1",
+    "R"
+   ]
+  ],
+  "red": [
+   [
+    "R",
+    "EH1",
+    "D"
+   ]
+  ],
+  "right": [
+   [
+    "R",
+    "AY1",
+    "T"
+   ]
+  ],
+  "romantic": [
+   [
+    "R",
+    "OW0",
+    "M",
+    "AE1",
+    "N",
+    "T",
+    "IH0",
+    "K"
+   ]
+  ],
+  "s": [
+   [
+    "EH1",
+    "S"
+   ]
+  ],
+  "she": [
+   [
+    "SH",
+    "IY1"
+   ]
+  ],
+  "sink": [
+   [
+    "S",
+    "IH1",
+    "NG",
+    "K"
+   ]
+  ],
+  "slam": [
+   [
+    "S",
+    "L",
+    "AE1",
+    "M"
+   ]
+  ],
+  "smells": [
+   [
+    "S",
+    "M",
+    "EH1",
+    "L",
+    "Z"
+   ]
+  ],
+  "smiled": [
+   [
+    "S",
+    "M",
+    "AY1",
+    "L",
+    "D"
+   ]
+  ],
+  "soon": [
+   [
+    "S",
+    "UW1",
+    "N"
+   ]
+  ],
+  "still": [
+   [
+    "S",
+    "T",
+    "IH1",
+    "L"
+   ]
+  ],
+  "th": [
+   [
+    "T",
+    "IY1",
+    "EY1",
+    "CH"
+   ]
+  ],
+  "thank": [
+   [
+    "TH",
+    "AE1",
+    "NG",
+    "K"
+   ]
+  ],
+  "that": [
+   [
+    "DH",
+    "AE1",
+    "T"
+   ],
+   [
+    "DH",
+    "AH0",
+    "T"
+   ]
+  ],
+  "that's": [
+   [
+    "DH",
+    "AE1",
+    "T",
+    "S"
+   ]
+  ],
+  "the": [
+   [
+    "DH",
+    "AH0"
+   ],
+   [
+    "DH",
+    "AH1"
+   ],
+   [
+    "DH",
+    "IY0"
+   ]
+  ],
+  "their": [
+   [
+    "DH",
+    "EH1",
+    "R"
+   ]
+  ],
+  "them": [
+   [
+    "DH",
+    "EH1",
+    "M"
+   ],
+   [
+    "DH",
+    "AH0",
+    "M"
+   ]
+  ],
+  "there": [
+   [
+    "DH",
+    "EH1",
+    "R"
+   ]
+  ],
+  "they": [
+   [
+    "DH",
+    "EY1"
+   ]
+  ],
+  "think": [
+   [
+    "TH",
+    "IH1",
+    "NG",
+    "K"
+   ]
+  ],
+  "this": [
+   [
+    "DH",
+    "IH1",
+    "S"
+   ],
+   [
+    "DH",
+    "IH0",
+    "S"
+   ]
+  ],
+  "to": [
+   [
+    "T",
+    "UW1"
+   ],
+   [
+    "T",
+    "IH0"
+   ],
+   [
+    "T",
+    "AH0"
+   ]
+  ],
+  "toenails": [
+   [
+    "T",
+    "OW1",
+    "N",
+    "EY2",
+    "L",
+    "Z"
+   ]
+  ],
+  "touch": [
+   [
+    "T",
+    "AH1",
+    "CH"
+   ]
+  ],
+  "trees": [
+   [
+    "T",
+    "R",
+    "IY1",
+    "Z"
+   ]
+  ],
+  "trust": [
+   [
+    "T",
+    "R",
+    "AH1",
+    "S",
+    "T"
+   ]
+  ],
+  "turn": [
+   [
+    "T",
+    "ER1",
+    "N"
+   ]
+  ],
+  "unavoidable": [
+   [
+    "AH2",
+    "N",
+    "AH0",
+    "V",
+    "OY1",
+    "D",
+    "AH0",
+    "B",
+    "AH0",
+    "L"
+   ]
+  ],
+  "v": [
+   [
+    "V",
+    "IY1"
+   ]
+  ],
+  "very": [
+   [
+    "V",
+    "EH1",
+    "R",
+    "IY0"
+   ]
+  ],
+  "was": [
+   [
+    "W",
+    "AA1",
+    "Z"
+   ],
+   [
+    "W",
+    "AH0",
+    "Z"
+   ]
+  ],
+  "water": [
+   [
+    "W",
+    "AO1",
+    "T",
+    "ER0"
+   ]
+  ],
+  "we": [
+   [
+    "W",
+    "IY1"
+   ]
+  ],
+  "we're": [
+   [
+    "W",
+    "IY1",
+    "R"
+   ],
+   [
+    "W",
+    "IH1",
+    "R"
+   ],
+   [
+    "W",
+    "ER1"
+   ]
+  ],
+  "where": [
+   [
+    "W",
+    "EH1",
+    "R"
+   ],
+   [
+    "HH",
+    "W",
+    "EH1",
+    "R"
+   ]
+  ],
+  "wrapped": [
+   [
+    "R",
+    "AE1",
+    "P",
+    "T"
+   ]
+  ],
+  "you": [
+   [
+    "Y",
+    "UW1"
+   ]
+  ],
+  "you'll": [
+   [
+    "Y",
+    "UW1",
+    "L"
+   ]
+  ]
+ }
+}

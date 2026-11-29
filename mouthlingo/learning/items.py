@@ -33,6 +33,8 @@ class Item:
     pair: str | None = None     # 최소 대립쌍 상대 문항 id
     hint: str = ""              # 한 줄 입모양 힌트
     tags: tuple = field(default_factory=tuple)
+    meaning: str = ""           # 뜻(번역), Tatoeba 문장에 있음
+    source: str = ""            # 출처 표기, Tatoeba 문장은 반드시 보여 줘야 함
 
 
 def _i(id, language, level, text, reading, visemes, hint="", pair=None):
@@ -40,7 +42,7 @@ def _i(id, language, level, text, reading, visemes, hint="", pair=None):
                 reading=reading, key_visemes=tuple(visemes), pair=pair, hint=hint)
 
 
-_ITEMS: tuple[Item, ...] = (
+_BUILTIN: tuple[Item, ...] = (
     # ---------------- 한국어 ----------------
     _i("ko-s-a", "ko", 1, "아", "a", ["open"], "입을 위아래로 크게 벌려요"),
     _i("ko-s-i", "ko", 1, "이", "i", ["spread"], "입꼬리를 옆으로 당겨요"),
@@ -102,6 +104,28 @@ _ITEMS: tuple[Item, ...] = (
        ["teeth_on_lip", "open", "closed", "open", "closed", "spread"], "f와 p를 번갈아 구별해요"),
 )
 
+
+
+def _sentence_items() -> tuple[Item, ...]:
+    """data/sentences.json(Tatoeba)의 문장을 Lv3 문항으로. 파일이 없으면 빈 튜플."""
+    from mouthlingo.learning.lexicon import GROUP_HINTS
+    from mouthlingo.learning.sentences import load_sentences
+
+    out = []
+    for s in load_sentences():
+        hint_group = next((g for g in s.visemes if g not in ("open", "spread", "neutral")),
+                          s.visemes[0])
+        out.append(Item(
+            id=s.id, language=s.lang, level=Level.SENTENCE, text=s.text, reading=s.reading,
+            key_visemes=tuple(s.visemes), hint=GROUP_HINTS.get(hint_group, ""),
+            tags=("tatoeba",), meaning=s.translation, source=s.attribution(),
+        ))
+    return tuple(out)
+
+
+# 직접 고른 문항 뒤에 Tatoeba 문장 문항을 붙인다
+_ITEMS: tuple[Item, ...] = _BUILTIN + _sentence_items()
+
 _BY_ID = {item.id: item for item in _ITEMS}
 if len(_BY_ID) != len(_ITEMS):  # pragma: no cover - 문항 id 중복 방지
     raise RuntimeError("문항 id가 중복되었습니다")
@@ -137,6 +161,11 @@ def minimal_pairs(language: str, level: int | Level | None = None) -> list[tuple
             seen.add(key)
             pairs.append((item, other))
     return pairs
+
+
+def builtin_items() -> tuple[Item, ...]:
+    """직접 고른 문항만 (Tatoeba 문장 제외)."""
+    return _BUILTIN
 
 
 def all_items() -> tuple[Item, ...]:

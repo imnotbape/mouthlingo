@@ -57,6 +57,32 @@ python main.py
 기록은 `data/mouthlingo.db`(SQLite, 숫자만 저장)에 남고, 리포트에서 CSV로 내보낼 수 있습니다.
 예전 OpenCV 창으로 파이프라인만 보려면 `python main.py --cv` (q로 종료).
 
+## 발음 사전과 문장 데이터
+
+앱에는 가공된 작은 JSON만 들어 있습니다. 다시 만들 때만 아래 스크립트를 실행하세요 (원본은 `cache/`에 받고 커밋하지 않음).
+
+```powershell
+python scripts/fetch_cmudict.py    # CMU 사전 → data/cmudict_subset.json
+python scripts/fetch_tatoeba.py    # Tatoeba 문장 → data/sentences.json (+ 부분 사전 다시 만들기)
+```
+
+- `data/cmudict_subset.json`: 앱에서 쓰는 영어 단어의 ARPAbet 발음.
+  `mouthlingo/learning/lexicon.py`가 음소를 입모양 그룹과 `targets.json` 소리 id로 바꾸고,
+  `mouthlingo/learning/phoneme_score.py`의 `score_phonemes(user_seq, "fan")`이 Lv2 단어를 DTW로 채점한 뒤
+  어느 음소 구간(예: `/f/ (F)`)의 입모양이 어느 쪽으로 틀렸는지 알려 줍니다.
+  t·d·n·k·g·h처럼 입술 모양이 따로 없는 음소와, 아직 목표가 없는 음소는 채점에서 빠집니다.
+- `data/sentences.json`: 한국어·일본어·영어 짧은 문장 각 30개 (번역 포함). Lv3 문항으로 `get_items(lang, 3)`에
+  직접 고른 문항 뒤에 붙습니다. 일본어는 Tatoeba 가나 읽기로 입모양을 만듭니다.
+
+## 라이선스와 출처
+
+- **CMU Pronouncing Dictionary** — Copyright (C) 1993-2015 Carnegie Mellon University. BSD 2-Clause 형식 라이선스.
+  원문 고지는 `data/cmudict_subset.json`의 `_license`에 그대로 들어 있습니다. https://github.com/cmusphinx/cmudict
+- **Tatoeba** — 문장은 [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/). https://tatoeba.org
+  문장마다 Tatoeba 번호와 작성자(번역 포함)를 `data/sentences.json`에 저장하고,
+  문항의 `source`(`Sentence.attribution()`)로 화면에 출처를 보여 줘야 합니다.
+  사람 이름과 거친 표현이 든 문장은 고를 때 뺐습니다.
+
 ## 테스트
 
 ```powershell
