@@ -64,6 +64,8 @@ pip install pytest
 pytest
 ```
 
+PR을 올리거나 main에 push하면 GitHub Actions가 Windows·Python 3.14에서 같은 테스트를 자동으로 돌립니다 (`.github/workflows/tests.yml`). 웹캠·마이크·모델 파일이 필요한 테스트는 건너뜁니다.
+
 ## 레슨 영상으로 목표 입모양 보정
 
 정면 발음 레슨 영상과 구간 주석(CSV/JSON: `start,end,language,sound`, 초 단위)으로
