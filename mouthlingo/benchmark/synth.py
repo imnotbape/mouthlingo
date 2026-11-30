@@ -10,6 +10,9 @@ import numpy as np
 
 from mouthlingo.vision.analysis import (
     EYE_LEFT_OUTER,
+    FACE_LEFT_EDGE,
+    FACE_RIGHT_EDGE,
+    NOSE_TIP,
     EYE_RIGHT_OUTER,
     INNER_LEFT,
     INNER_LIP_CONTOUR,
@@ -141,6 +144,9 @@ def synthetic_landmarks(w: int = 1280, h: int = 720, opening: float = 0.25, seed
     gap = opening * iod
     pts[EYE_LEFT_OUTER, :2] = (cx - iod / 2, cy - 0.3 * iod)
     pts[EYE_RIGHT_OUTER, :2] = (cx + iod / 2, cy - 0.3 * iod)
+    pts[FACE_LEFT_EDGE, :2] = (cx - 0.8 * iod, cy + 0.3 * iod)   # 정면 얼굴
+    pts[FACE_RIGHT_EDGE, :2] = (cx + 0.8 * iod, cy + 0.3 * iod)
+    pts[NOSE_TIP, :2] = (cx, cy + 0.3 * iod)
     pts[MOUTH_LEFT, :2] = (cx - mw, my)
     pts[MOUTH_RIGHT, :2] = (cx + mw, my)
     pts[INNER_LEFT, :2] = (cx - 0.85 * mw, my)

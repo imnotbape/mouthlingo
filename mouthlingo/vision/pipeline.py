@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 
 from mouthlingo.vision import output, preprocess
-from mouthlingo.vision.analysis import LipAnalyzer, LipFeatures, ModelNotFoundError
+from mouthlingo.vision.analysis import LipAnalyzer, LipFeatures, ModelNotFoundError, is_frontal
 from mouthlingo.vision.decision import MouthFeatures
 from mouthlingo.vision.features import DEFAULT_NEUTRAL_WIDTH, to_mouth_features
 
@@ -40,6 +40,7 @@ class FrameResult:
     blur_score: float = 0.0
     brightness: float = 0.0
     timestamp_ms: int = 0
+    face_turned: bool = False              # 고개를 옆으로 돌려 입모양을 믿을 수 없음 (lip·mouth 는 None)
 
 
 class Pipeline:
@@ -116,15 +117,19 @@ class Pipeline:
 
         # 3단계 분석 → 판정용 특징
         lip = mouth = landmarks = None
+        face_turned = False
         if self.analyzer is not None:
             lip = self.analyzer.extract(pre, timestamp_ms)
             landmarks = self.analyzer.last_landmarks
+            if lip is not None and landmarks is not None and not is_frontal(landmarks):
+                lip = None  # 옆얼굴에서는 입술 점이 볼 쪽으로 무너져서 채점·보정에서 뺀다
+                face_turned = True
             if lip is not None:
                 mouth = to_mouth_features(lip, self.neutral_width)
 
         # 5단계 출력
         out = pre
-        if landmarks is not None:
+        if landmarks is not None and not face_turned:
             if self.target_mean is not None:
                 output.draw_target(out, landmarks, self.target_mean, self.neutral_width)
             if self.show_landmarks:
@@ -139,11 +144,14 @@ class Pipeline:
         elif landmarks is None:
             output.draw_status(out, "NO FACE", output.RED, row)
             row += 1
+        elif face_turned:
+            output.draw_status(out, "LOOK AT CAMERA", output.RED, row)
+            row += 1
         if self._blurry:
             output.draw_status(out, f"BLUR {self._blur_score:.1f}", output.YELLOW, row)
 
         return FrameResult(out, lip, mouth, landmarks, self._blurry, self._blur_score,
-                           brightness, timestamp_ms)
+                           brightness, timestamp_ms, face_turned)
 
     def close(self) -> None:
         if self.analyzer is not None:

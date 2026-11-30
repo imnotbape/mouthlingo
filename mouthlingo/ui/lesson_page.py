@@ -395,7 +395,9 @@ class LessonPage(QWidget):
 
         if r.phase == Phase.CALIBRATING:
             msg = "입에 힘을 빼고 다문 채 정면을 봐 주세요 (무표정 기준 재는 중)"
-            if res.lip is None:
+            if res.face_turned:
+                msg = "고개를 돌리지 말고 카메라를 정면으로 봐 주세요."
+            elif res.lip is None:
                 msg = "얼굴이 보이지 않아요. 카메라 정면에 앉아 주세요."
             self.phase_label.setText(msg)
             self.item_label.setText("😐")
@@ -417,7 +419,9 @@ class LessonPage(QWidget):
                 hold = int(r.hold_progress * 100)
                 self.phase_label.setText(f"입모양을 맞추고 유지하세요! 유지 {hold}%  ({left:.0f}초)")
                 self.score_label.setText(f"{r.live_score:.0f}")
-            if res.lip is None:
+            if res.face_turned:
+                self.phase_label.setText("정면을 봐 주세요! 옆얼굴은 채점하지 않아요")
+            elif res.lip is None:
                 self.phase_label.setText("얼굴이 보이지 않아요!")
         elif r.phase == Phase.RESULT:
             self.timer_bar.setValue(100)
