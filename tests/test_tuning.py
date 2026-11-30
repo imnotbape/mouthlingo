@@ -39,7 +39,7 @@ def test_tick_roundtrip_and_clamp():
         assert t.from_tick(-5) == t.lo and t.from_tick(10**6) == t.hi
     clip = tuning.get_tunable("clahe_clip")
     assert clip.from_tick(clip.to_tick(2.0)) == pytest.approx(2.0)
-    assert clip.fmt(2.0) == "2.0" and tuning.get_tunable("hold_frames").fmt(10) == "10"
+    assert clip.fmt(2.0) == "2.0" and tuning.get_tunable("clahe_tile").fmt(8) == "8"
 
 
 def test_judge_exit_never_above_enter():
@@ -70,7 +70,8 @@ def test_trackbar_panel_changes_pipeline():
 
 def test_trackbar_panel_with_lesson_clamps_exit():
     lesson = types.SimpleNamespace(judge_enter=70, judge_exit=60, judge_alpha=0.4,
-                                   hold_frames=10, seconds_per_viseme=0.7)
+                                   hold_seconds=0.2, sound_timeout=10.0,
+                                   seconds_per_syllable=3.0)
     cv = FakeCV()
     panel = tuning.TrackbarPanel(Pipeline({}, lazy=True), lesson=lesson, cv=cv)
     ex = tuning.get_tunable("judge_exit")
@@ -93,11 +94,11 @@ def test_pipeline_uses_tile_and_gamma():
 
 
 def test_save_yaml_splits_sections(tmp_path):
-    values = tuning.snapshot(Pipeline({}, lazy=True), {"hold_frames": 12})
+    values = tuning.snapshot(Pipeline({}, lazy=True), {"hold_seconds": 0.3})
     out = tuning.save_yaml(values, tmp_path / "dev.yaml")
     doc = yaml.safe_load(out.read_text(encoding="utf-8"))
     assert doc["preprocess"]["clahe_tile"] == 8 and isinstance(doc["preprocess"]["clahe_tile"], int)
-    assert doc["lesson"]["hold_frames"] == 12 and doc["lesson"]["judge_enter"] == 70
+    assert doc["lesson"]["hold_seconds"] == pytest.approx(0.3) and doc["lesson"]["judge_enter"] == 70
 
 
 def test_lesson_runner_uses_judge_params():

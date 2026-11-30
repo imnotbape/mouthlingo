@@ -72,19 +72,19 @@ def test_dev_panel_sliders_change_pipeline_and_lesson(app, tmp_path, monkeypatch
     assert win.settings_page.clip.value() == pytest.approx(3.5)
 
     win.lesson.start_lesson()
-    panel.set_value("hold_frames", 4)
+    panel.set_value("hold_seconds", 0.4)
     panel.set_value("judge_exit", 99)  # 진입 점수(70) 위로는 못 감
-    assert win.lesson.runner.hold_frames == 4 and ctx.lesson_params.hold_frames == 4
+    assert win.lesson.runner.hold_seconds == pytest.approx(0.4) and ctx.lesson_params.hold_seconds == pytest.approx(0.4)
     assert win.lesson.runner.judge_exit == 70
     win.lesson.stop_lesson()
     win.lesson.start_lesson()  # 새 레슨도 같은 값
-    assert win.lesson.runner.hold_frames == 4
+    assert win.lesson.runner.hold_seconds == pytest.approx(0.4)
 
     res = pipe.process(_mouth_frame(pts, teeth_rows=15), timestamp_ms=0)
     panel.on_frame(res, 30.0)
     assert "FPS" in panel.readout.text()
     out = panel.save(tmp_path / "dev.yaml", quiet=True)
-    assert "hold_frames: 4" in out.read_text(encoding="utf-8")
+    assert "hold_seconds: 0.4" in out.read_text(encoding="utf-8")
     panel.reset()
     assert pipe.clahe_clip == pytest.approx(clip.default)
 

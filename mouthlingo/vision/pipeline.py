@@ -129,6 +129,8 @@ class Pipeline:
                 output.draw_target(out, landmarks, self.target_mean, self.neutral_width)
             if self.show_landmarks:
                 output.draw_lips(out, landmarks)
+            if self.target_mean is not None:
+                output.draw_legend(out, show_guide=True, show_live=self.show_landmarks)
         output.draw_fps(out, fps)
         row = 1
         if self.analyzer is None:

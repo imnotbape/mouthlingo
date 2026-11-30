@@ -58,8 +58,9 @@ TUNABLES: tuple[Tunable, ...] = (
     Tunable("judge_enter", "판정 진입 점수", 50, 95, 1, 70, owner="lesson", integer=True),
     Tunable("judge_exit", "판정 이탈 점수", 30, 90, 1, 60, owner="lesson", integer=True),
     Tunable("judge_alpha", "점수 EMA α", 0.05, 1.0, 0.05, 0.4, owner="lesson"),
-    Tunable("hold_frames", "유지 프레임 수", 1, 30, 1, 10, owner="lesson", integer=True),
-    Tunable("seconds_per_viseme", "소리당 시간 (초)", 0.3, 1.5, 0.05, 0.7, owner="lesson"),
+    Tunable("hold_seconds", "목표 입모양 유지 (초)", 0.05, 1.0, 0.05, 0.2, owner="lesson"),
+    Tunable("sound_timeout", "개별 소리 최대 시간 (초)", 3.0, 20.0, 0.5, 10.0, owner="lesson"),
+    Tunable("seconds_per_syllable", "음절당 시간 (초)", 0.5, 5.0, 0.1, 3.0, owner="lesson"),
 )
 BY_KEY = {t.key: t for t in TUNABLES}
 

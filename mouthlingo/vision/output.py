@@ -23,6 +23,11 @@ GREEN = (0, 220, 0)
 YELLOW = (0, 220, 255)
 RED = (0, 0, 255)
 CYAN = (255, 220, 0)
+MAGENTA = (255, 0, 255)
+
+# 지금 내 입모양 = 초록 실선, 목표(가이드) 입모양 = 분홍 점선 + 옅은 채움. 한눈에 구분되게 색과 선 모양을 둘 다 다르게 한다.
+LIVE_COLOR = GREEN
+GUIDE_COLOR = MAGENTA
 
 
 def draw_fps(frame, fps: float):
@@ -32,7 +37,7 @@ def draw_fps(frame, fps: float):
     return frame
 
 
-def draw_lips(frame, landmarks: np.ndarray, color=GREEN):
+def draw_lips(frame, landmarks: np.ndarray, color=LIVE_COLOR):
     """사용자 입술 바깥·안쪽 윤곽을 선으로 그린다."""
     pts = np.round(np.asarray(landmarks)[:, :2]).astype(np.int32)
     cv2.polylines(frame, [pts[OUTER_LIP_CONTOUR]], True, color, 2, cv2.LINE_AA)
@@ -62,12 +67,38 @@ def target_ellipse(landmarks: np.ndarray, target_mean, neutral_width: float):
 
 
 def draw_target(frame, landmarks: np.ndarray, target_mean, neutral_width: float,
-                color=CYAN):
-    """목표 입모양 타원을 점선 느낌으로 겹쳐 그린다."""
+                color=GUIDE_COLOR, fill_alpha: float = 0.18):
+    """목표 입모양 타원을 옅게 채우고 굵은 점선으로 겹쳐 그린다."""
     (cx, cy), (ax, ay), ang = target_ellipse(landmarks, target_mean, neutral_width)
     center, axes = (int(cx), int(cy)), (int(ax), int(ay))
-    for start in range(0, 360, 20):  # 10도 그리고 10도 비우기 → 점선
-        cv2.ellipse(frame, center, axes, ang, start, start + 10, color, 2, cv2.LINE_AA)
+    if fill_alpha > 0:
+        x0, y0 = max(center[0] - axes[0] - 2, 0), max(center[1] - axes[1] - 2, 0)
+        x1 = min(center[0] + axes[0] + 3, frame.shape[1])
+        y1 = min(center[1] + axes[1] + 3, frame.shape[0])
+        if x1 > x0 and y1 > y0:
+            roi = frame[y0:y1, x0:x1]
+            layer = roi.copy()
+            cv2.ellipse(layer, (center[0] - x0, center[1] - y0), axes, ang, 0, 360, color, -1, cv2.LINE_AA)
+            cv2.addWeighted(layer, fill_alpha, roi, 1 - fill_alpha, 0, dst=roi)
+    for start in range(0, 360, 20):  # 12도 그리고 8도 비우기 → 점선
+        cv2.ellipse(frame, center, axes, ang, start, start + 12, color, 3, cv2.LINE_AA)
+    return frame
+
+
+def draw_legend(frame, show_guide: bool = True, show_live: bool = True):
+    """왼쪽 아래에 색 범례 (GUIDE = 목표, YOU = 지금 내 입모양)."""
+    h = frame.shape[0]
+    rows = [(t, c, d) for t, c, d, on in (("GUIDE", GUIDE_COLOR, True, show_guide),
+                                          ("YOU", LIVE_COLOR, False, show_live)) if on]
+    for k, (text, color, dashed) in enumerate(reversed(rows)):
+        y = h - 18 - 28 * k
+        if dashed:
+            for x in range(12, 44, 10):
+                cv2.line(frame, (x, y), (x + 6, y), color, 3, cv2.LINE_AA)
+        else:
+            cv2.line(frame, (12, y), (44, y), color, 3, cv2.LINE_AA)
+        cv2.putText(frame, text, (52, y + 7), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 0, 0), 4)
+        cv2.putText(frame, text, (52, y + 7), cv2.FONT_HERSHEY_SIMPLEX, 0.65, color, 2)
     return frame
 
 
