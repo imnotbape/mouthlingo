@@ -79,6 +79,7 @@ class MainWindow(QMainWindow):
         self.set_dev_mode(dev)
 
         self.worker: CameraWorker | None = None
+        self._pending_camera: int | None = None
         if start_camera:
             self.restart_camera(int(self.ctx.config["camera"]["index"]))
 
@@ -112,11 +113,29 @@ class MainWindow(QMainWindow):
         self.nav.setCurrentRow(LESSON_TAB)
 
     def restart_camera(self, index: int):
-        if self.worker is not None:
-            self.worker.stop()
-        cam = self.ctx.config["camera"]
         self.ctx.config["camera"]["index"] = index
-        self.worker = CameraWorker(self.ctx.pipeline, index, cam["width"], cam["height"])
+        self._pending_camera = index
+        old = self.worker
+        if old is not None and old.isRunning():
+            # UI 스레드에서 기다리지 않는다: 이전 스레드가 끝나면 그때 새로 연다.
+            # 두 스레드가 동시에 웹캠과 분석기를 건드리면 힙 손상(0xC0000374)으로 죽는다.
+            old.stop(wait_ms=0)
+            if not getattr(old, "_restart_hooked", False):
+                old._restart_hooked = True
+                old.finished.connect(self._start_pending_camera)
+            self.statusBar().showMessage("이전 카메라를 닫는 중이에요…", 3000)
+            return
+        self._start_pending_camera()
+
+    def _start_pending_camera(self):
+        index = self._pending_camera
+        if index is None:
+            return
+        self._pending_camera = None
+        self.lesson.video.setText("카메라를 여는 중이에요…")
+        cam = self.ctx.config["camera"]
+        self.worker = CameraWorker(self.ctx.pipeline, index, cam["width"], cam["height"],
+                                   cam.get("backend", "auto"), cam.get("mirror", True))
         self.worker.frame_ready.connect(self._on_frame)
         self.worker.failed.connect(self._on_camera_failed)
         self.worker.start()
@@ -140,6 +159,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         try:
             self.lesson.stop_lesson_quiet()
+            self._pending_camera = None  # 닫는 중에는 카메라를 다시 열지 않는다
             if self.worker is not None:
                 self.worker.stop()
             if self.worker is None or not self.worker.isRunning():

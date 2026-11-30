@@ -20,11 +20,13 @@ class CameraWorker(QThread):
     failed = Signal(str)
 
     def __init__(self, pipeline: Pipeline, index: int = 0, width: int = 1280,
-                 height: int = 720, parent=None):
+                 height: int = 720, backend: str = "auto", mirror: bool = True,
+                 parent=None):
         super().__init__(parent)
         self.pipeline = pipeline
         self.index, self.width, self.height = index, width, height
-        self._running = False
+        self.backend, self.mirror = backend, mirror
+        self._stop = False  # 카메라를 여는 중에 stop() 이 와도 잊지 않도록 따로 둔다
         self._busy = False
         self.fps = 0.0
 
@@ -34,17 +36,19 @@ class CameraWorker(QThread):
 
     def run(self):
         try:
-            cam = Camera(self.index, self.width, self.height)
+            cam = Camera(self.index, self.width, self.height, self.backend)
         except RuntimeError as e:
             self.failed.emit(str(e))
             return
-        self._running = True
+        if self._stop:
+            cam.release()
+            return
         self.pipeline.ensure_analyzer()  # MediaPipe 는 이 스레드에서 만들고 이 스레드에서만 쓴다
         if self.pipeline.error:
             self.failed.emit("입술 분석 모델을 불러오지 못했어요: models/face_landmarker.task 확인")
         prev, misses = time.perf_counter(), 0
         try:
-            while self._running:
+            while not self._stop:
                 ok, frame = cam.read()
                 if not ok or frame is None:
                     misses += 1
@@ -54,7 +58,8 @@ class CameraWorker(QThread):
                     self.msleep(20)
                     continue
                 misses = 0
-                frame = cv2.flip(frame, 1)  # 거울 모드
+                if self.mirror:
+                    frame = cv2.flip(frame, 1)  # 셀카(거울) 모드: 분석도 뒤집힌 영상으로 해서 좌우가 화면과 맞는다
                 now = time.perf_counter()
                 self.fps = 0.9 * self.fps + 0.1 * (1.0 / max(now - prev, 1e-6))
                 prev = now
@@ -71,6 +76,8 @@ class CameraWorker(QThread):
             cam.release()
             self.pipeline.close()
 
-    def stop(self) -> None:
-        self._running = False
-        self.wait(3000)
+    def stop(self, wait_ms: int = 3000) -> None:
+        """멈추라고 알린다. wait_ms=0 이면 기다리지 않는다(UI 가 멈추지 않게)."""
+        self._stop = True
+        if wait_ms:
+            self.wait(wait_ms)

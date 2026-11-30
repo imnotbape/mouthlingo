@@ -3,6 +3,8 @@ camera:
   index: 0
   width: 1280
   height: 720
+  backend: auto   # auto(MSMF 먼저, 안 되면 DirectShow) | msmf | dshow | any
+  mirror: true    # 셀카 모드: 좌우 반전해서 보여 주고 분석한다
 
 model:
   face_landmarker: models/face_landmarker.task

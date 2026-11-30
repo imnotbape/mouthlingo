@@ -90,6 +90,7 @@ OpenCV 창에서 트랙바로 보려면 `python main.py --cv --dev` (`s` 저장,
 | 증상 | 원인과 해결 |
 | --- | --- |
 | "웹캠 0번을 열 수 없습니다" / 영상이 안 나옴 | 다른 앱(Zoom, Teams, 카메라 앱)이 웹캠을 쓰고 있는지 닫아 보세요. Windows 설정 › 개인 정보 › 카메라에서 "데스크톱 앱이 카메라에 액세스" 를 켜세요. 노트북 카메라 차단 스위치 · 단축키도 확인하고, 설정 화면에서 카메라 번호를 1로 바꿔 `카메라 다시 연결`을 눌러 보세요. |
+| 영상 대신 카메라에 X 표시된 아이콘만 나옴 | DirectShow 로 열 때 생기는 현상입니다. `configs/default.yaml` 의 `camera.backend` 를 `auto`(기본, Media Foundation 먼저) 또는 `msmf` 로 두세요. 좌우 반전(셀카 모드)은 `camera.mirror` 로 켜고 끕니다. |
 | 카메라 차단 그림만 나오고 FPS가 2 이하 | 개인 정보 설정이나 차단 스위치로 막힌 상태입니다. 위와 같이 확인하세요. |
 | 앱이 아무 창 없이 꺼짐 (종료 코드 `0xC0000409` 등) | 네이티브 라이브러리(MediaPipe, Qt) 크래시입니다. `results/crash.log`에 마지막 파이썬 위치가 남으니 확인하세요. `opencv-python`이 `opencv-contrib-python`과 같이 깔려 있으면 `pip uninstall opencv-python` 후 다시 설치하세요. |
 | "입술 분석 모델을 불러오지 못했어요" / 화면에 NO MODEL | `models/face_landmarker.task`가 없습니다. 위 설치 항목의 명령으로 받으세요. |

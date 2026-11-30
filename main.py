@@ -37,7 +37,8 @@ def run_cv(dev: bool = False):
 
     cfg = load_config()
     cam_cfg = cfg["camera"]
-    cam = Camera(cam_cfg["index"], cam_cfg["width"], cam_cfg["height"])
+    cam = Camera(cam_cfg["index"], cam_cfg["width"], cam_cfg["height"],
+                 cam_cfg.get("backend", "auto"))
     pipeline = Pipeline(cfg)
     panel = tuning.TrackbarPanel(pipeline) if dev else None
     prev, fps = time.perf_counter(), 0.0
@@ -47,7 +48,8 @@ def run_cv(dev: bool = False):
             if not ok:
                 print("프레임을 읽지 못했습니다.")
                 break
-            frame = cv2.flip(frame, 1)  # 거울 모드
+            if cam_cfg.get("mirror", True):
+                frame = cv2.flip(frame, 1)  # 셀카(거울) 모드
             now = time.perf_counter()
             fps = 0.9 * fps + 0.1 * (1.0 / max(now - prev, 1e-6))
             prev = now
