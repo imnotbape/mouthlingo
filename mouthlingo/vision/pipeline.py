@@ -52,7 +52,7 @@ class Pipeline:
     def __init__(self, config: dict | None = None, analyzer=None, lazy: bool = False):
         cfg = config or {}
         pre = cfg.get("preprocess", {})
-        self.lighting = pre.get("method", "clahe")       # clahe | global | none
+        self.lighting = pre.get("method", "none")        # none | clahe | global
         self.clahe_clip = float(pre.get("clahe_clip", preprocess.DEFAULT_CLAHE_CLIP))
         self.clahe_tile = int(pre.get("clahe_tile", preprocess.DEFAULT_CLAHE_TILE[0]))
         self.gamma = float(pre.get("gamma", 1.0))         # 1.0 이면 감마 보정 안 함

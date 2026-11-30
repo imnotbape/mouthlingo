@@ -206,8 +206,11 @@ class SettingsPage(QWidget):
         row.addWidget(cam_btn)
         f.addRow("카메라 번호", row)
         self.lighting = QComboBox()
-        for label, val in (("CLAHE (기본)", "clahe"), ("전역 평활화", "global"), ("보정 안 함", "none")):
+        for label, val in (("보정 안 함 (기본, 밝은 방)", "none"), ("CLAHE (어둡거나 한쪽 그늘)", "clahe"),
+                           ("전역 평활화", "global")):
             self.lighting.addItem(label, val)
+        k = self.lighting.findData(cfg.get("preprocess", {}).get("method", "none"))
+        self.lighting.setCurrentIndex(max(k, 0))  # 설정 파일 값으로 시작
         self.lighting.currentIndexChanged.connect(self.apply)
         f.addRow("조명 보정", self.lighting)
         self.clip = QDoubleSpinBox()

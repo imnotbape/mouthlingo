@@ -13,7 +13,7 @@ preprocess:
   clahe_clip: 2.0
   clahe_tile: 8          # CLAHE 타일 개수 (가로·세로)
   gamma: 1.0             # 1.0 이면 감마 보정 안 함
-  method: clahe          # clahe | global | none
+  method: none           # none | clahe | global. 밝은 방에서는 none 이 인식률 같고 더 빠름(실측 100% vs 100%, 11.5ms vs 19.1ms)
   blur_threshold: 10.0   # FFT 흐림 판정 기준
 
 scoring:
