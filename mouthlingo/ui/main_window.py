@@ -3,11 +3,15 @@ from __future__ import annotations
 
 import logging
 
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QHBoxLayout, QListWidget, QMainWindow, QMessageBox, QStackedWidget, QWidget,
+    QApplication, QDockWidget, QHBoxLayout, QListWidget, QMainWindow, QMessageBox, QScrollArea,
+    QStackedWidget, QWidget,
 )
 
 from mouthlingo.ui.context import AppContext
+from mouthlingo.ui.dev_panel import DevPanel
 from mouthlingo.ui.lesson_page import LessonPage
 from mouthlingo.ui.pages import ProfilePage, ReportPage, SettingsPage
 from mouthlingo.ui.worker import CameraWorker
@@ -21,7 +25,8 @@ LESSON_TAB = 1
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, ctx: AppContext | None = None, start_camera: bool = True, pipeline=None):
+    def __init__(self, ctx: AppContext | None = None, start_camera: bool = True, pipeline=None,
+                 dev: bool = False):
         super().__init__()
         self.ctx = ctx or AppContext()
         self.setWindowTitle("마우스링고 · Mouthlingo")
@@ -58,11 +63,36 @@ class MainWindow(QMainWindow):
         self.settings_page.camera_restart.connect(self.restart_camera)
         self.settings_page.recalibrate.connect(self._recalibrate)
 
+        # 개발 모드: 오른쪽 도킹 창 (F12 또는 설정 화면에서 켜고 끔)
+        self.dev_panel = DevPanel(self.ctx, self.lesson)
+        scroll = QScrollArea()
+        scroll.setWidget(self.dev_panel)
+        scroll.setWidgetResizable(True)
+        self.dev_dock = QDockWidget("개발 모드", self)
+        self.dev_dock.setWidget(scroll)
+        self.dev_dock.setMinimumWidth(380)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dev_dock)
+        self.dev_dock.visibilityChanged.connect(self._on_dev_visibility)
+        self.settings_page.dev_mode.connect(self.set_dev_mode)
+        QShortcut(QKeySequence("F12"), self, activated=lambda: self.set_dev_mode(
+            not self.dev_dock.isVisible()))
+        self.set_dev_mode(dev)
+
         self.worker: CameraWorker | None = None
         if start_camera:
             self.restart_camera(int(self.ctx.config["camera"]["index"]))
 
     # ------------------------------------------------------------
+    def set_dev_mode(self, on: bool):
+        self.dev_dock.setVisible(bool(on))
+        self.dev_panel.active = bool(on)
+
+    def _on_dev_visibility(self, visible: bool):
+        # 창을 최소화해도 visibilityChanged 가 오므로, 닫기(X)만 꺼짐으로 본다
+        on = not self.dev_dock.isHidden()
+        self.dev_panel.active = on
+        self.settings_page.set_dev_checked(on)
+
     def _on_nav(self, row: int):
         self.stack.setCurrentIndex(row)
         page = self.stack.currentWidget()
@@ -94,7 +124,9 @@ class MainWindow(QMainWindow):
 
     def _on_frame(self, img, res):
         try:
-            self.lesson.on_frame(img, res, self.worker.fps if self.worker else 0.0)
+            fps = self.worker.fps if self.worker else 0.0
+            self.lesson.on_frame(img, res, fps)
+            self.dev_panel.on_frame(res, fps)
         except Exception:
             log.exception("프레임 처리 중 오류")
         finally:
@@ -122,7 +154,7 @@ def run(argv=None) -> int:
     app = QApplication.instance() or QApplication(argv or sys.argv)
     app.setApplicationName("Mouthlingo")
     try:
-        win = MainWindow()
+        win = MainWindow(dev="--dev" in (argv or sys.argv))
     except Exception as e:  # 시작 실패는 창으로 알려 준다
         log.exception("시작 실패")
         QMessageBox.critical(None, "마우스링고", f"시작하지 못했어요:\n{e}")

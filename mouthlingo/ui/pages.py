@@ -26,6 +26,15 @@ def _item_text(item_id: str) -> str:
         return item_id
 
 
+def rhythm_of(attempt) -> float | None:
+    """시도 기록의 리듬 점수 (features["rhythm"]["score"]). 없으면 None."""
+    f = attempt.features
+    if isinstance(f, dict) and isinstance(f.get("rhythm"), dict):
+        score = f["rhythm"].get("score")
+        return float(score) if score is not None else None
+    return None
+
+
 # ---------------------------------------------------------------- 프로필
 class ProfilePage(QWidget):
     user_changed = Signal()
@@ -112,8 +121,8 @@ class ReportPage(QWidget):
         self.table = self._table(["언어", "레벨", "문항", "시도", "평균", "최고", "최근",
                                   "통과율", "자주 틀린 곳"])
         root.addWidget(self.table, 2)
-        root.addWidget(QLabel("<b>최근 시도</b>"))
-        self.recent = self._table(["시각", "문항", "점수", "판정", "틀린 곳", "XP"])
+        root.addWidget(QLabel("<b>최근 시도</b> (리듬: Lv2·3 입 벌림 FFT 리듬 점수)"))
+        self.recent = self._table(["시각", "문항", "점수", "리듬", "판정", "틀린 곳", "XP"])
         root.addWidget(self.recent, 1)
 
     @staticmethod
@@ -141,8 +150,10 @@ class ReportPage(QWidget):
         if attempts:
             avg = sum(a.score for a in attempts) / len(attempts)
             rate = sum(a.grade == "pass" for a in attempts) / len(attempts)
+            rhythms = [r for r in (rhythm_of(a) for a in attempts) if r is not None]
+            rtext = f" · 리듬 평균 {sum(rhythms) / len(rhythms):.0f}점" if rhythms else ""
             self.summary.setText(f"{self.ctx.user.name}: 시도 {len(attempts)}회 · 평균 {avg:.1f}점 · "
-                                 f"통과율 {rate:.0%} · 누적 XP {p.xp} · 최고 연속 {p.best_streak}일")
+                                 f"통과율 {rate:.0%}{rtext} · 누적 XP {p.xp} · 최고 연속 {p.best_streak}일")
         else:
             self.summary.setText("아직 기록이 없어요. 레슨을 해 보세요!")
         rows = []
@@ -154,8 +165,11 @@ class ReportPage(QWidget):
                              round(r.best_score), round(r.last_score),
                              f"{r.pass_rate:.0%}", r.top_wrong_segment])
         self._fill(self.table, rows)
-        recent = [[a.created_at.replace("T", " "), _item_text(a.item_id), round(a.score),
-                   a.grade, a.wrong_segment, a.xp] for a in reversed(attempts[-30:])]
+        recent = []
+        for a in reversed(attempts[-30:]):
+            r = rhythm_of(a)
+            recent.append([a.created_at.replace("T", " "), _item_text(a.item_id), round(a.score),
+                           "" if r is None else round(r), a.grade, a.wrong_segment, a.xp])
         self._fill(self.recent, recent)
 
     def export(self):
@@ -171,6 +185,7 @@ class ReportPage(QWidget):
 class SettingsPage(QWidget):
     camera_restart = Signal(int)
     recalibrate = Signal()
+    dev_mode = Signal(bool)
 
     def __init__(self, ctx):
         super().__init__()
@@ -217,6 +232,9 @@ class SettingsPage(QWidget):
         row2.addWidget(self.neutral)
         row2.addWidget(calib_btn)
         f.addRow("무표정 입 폭", row2)
+        self.dev = QCheckBox("개발 모드 (임계값·CLAHE 슬라이더 창, F12)")
+        self.dev.toggled.connect(self.dev_mode.emit)
+        f.addRow(self.dev)
         root.addWidget(cam)
 
         svc = QGroupBox("음성 · 피드백")
@@ -235,7 +253,18 @@ class SettingsPage(QWidget):
         root.addStretch(1)
         self.refresh()
 
+    def set_dev_checked(self, on: bool):
+        self.dev.blockSignals(True)
+        self.dev.setChecked(bool(on))
+        self.dev.blockSignals(False)
+
     def refresh(self):
+        p = self.ctx.pipeline
+        if p is not None:  # 개발 모드에서 바꾼 값과 맞춘다
+            for box, val in ((self.clip, p.clahe_clip), (self.blur, p.blur_threshold)):
+                box.blockSignals(True)
+                box.setValue(float(val))
+                box.blockSignals(False)
         v = self.ctx.neutral_width()
         self.neutral.setText(f"{v:.3f}" if v else "보정 전 (레슨 시작 때 잽니다)")
         if gemini.is_available():
