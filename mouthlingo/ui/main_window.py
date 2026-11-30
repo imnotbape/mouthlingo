@@ -62,6 +62,7 @@ class MainWindow(QMainWindow):
         self.lesson.progress_changed.connect(self.profile.refresh)
         self.settings_page.camera_restart.connect(self.restart_camera)
         self.settings_page.recalibrate.connect(self._recalibrate)
+        self.settings_page.register_shapes.connect(self._register_shapes)
 
         # 개발 모드: 오른쪽 도킹 창 (F12 또는 설정 화면에서 켜고 끔)
         self.dev_panel = DevPanel(self.ctx, self.lesson)
@@ -106,6 +107,10 @@ class MainWindow(QMainWindow):
         self.ctx.pipeline.neutral_width = nw or DEFAULT_NEUTRAL_WIDTH
         self.lesson.refresh_progress()
         self.statusBar().showMessage(f"{self.ctx.user.name} 님으로 바꿨어요", 3000)
+
+    def _register_shapes(self):
+        self.nav.setCurrentRow(LESSON_TAB)
+        self.lesson.start_registration(then_lesson=False)
 
     def _recalibrate(self):
         self.lesson.recalibrate()

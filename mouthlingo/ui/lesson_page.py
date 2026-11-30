@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from mouthlingo import storage
 from mouthlingo.learning import get_items
+from mouthlingo.learning.personal import SHAPES, RegPhase, ShapeRegistration
 from mouthlingo.learning.lesson import LessonRunner, Phase, summarize_live
 from mouthlingo.learning.levels import LANGUAGES, Grade
 from mouthlingo.learning.rewards import current_streak
@@ -75,6 +76,8 @@ class LessonPage(QWidget):
         super().__init__()
         self.ctx = ctx
         self.runner: LessonRunner | None = None
+        self.reg: ShapeRegistration | None = None   # 내 입모양 등록 중이면 있음
+        self._reg_then_lesson = False
         self.session_id: int | None = None
         self._feedback_token = 0
         self._build()
@@ -97,8 +100,11 @@ class LessonPage(QWidget):
         self.stop_btn.clicked.connect(self.stop_lesson)
         self.calib_btn = QPushButton("무표정 다시 보정")
         self.calib_btn.clicked.connect(self.recalibrate)
+        self.shapes_btn = QPushButton("내 입모양 등록")
+        self.shapes_btn.setToolTip("아·이·우·오 등 기본 입모양을 2초씩 재서 내 얼굴 기준으로 채점해요")
+        self.shapes_btn.clicked.connect(lambda: self.start_registration(then_lesson=False))
         for w in (QLabel("언어"), self.lang_box, QLabel("레벨"), self.level_box,
-                  self.start_btn, self.stop_btn, self.calib_btn):
+                  self.start_btn, self.stop_btn, self.calib_btn, self.shapes_btn):
             top.addWidget(w)
         top.addStretch(1)
         self.fps_label = QLabel("FPS -")
@@ -209,7 +215,10 @@ class LessonPage(QWidget):
 
     def _update_buttons(self):
         phase = self.runner.phase if self.runner else Phase.IDLE
-        active = phase not in (Phase.IDLE, Phase.DONE)
+        active = phase not in (Phase.IDLE, Phase.DONE) or self.reg is not None
+        self.stop_btn.setText("등록 건너뛰기" if self.reg is not None else "그만하기")
+        self.shapes_btn.setEnabled(not active)
+        self.calib_btn.setEnabled(self.reg is None)
         self.start_btn.setEnabled(not active)
         self.stop_btn.setEnabled(active)
         self.lang_box.setEnabled(not active)
@@ -221,6 +230,87 @@ class LessonPage(QWidget):
 
     # ------------------------------------------------------------ 레슨 조작
     def start_lesson(self):
+        if not self.ctx.has_mouth_shapes():
+            # 이 프로필은 아직 입모양을 등록하지 않았다 → 먼저 등록하고 바로 레슨으로
+            self.start_registration(then_lesson=True)
+            return
+        self._start_lesson_now()
+
+    # ------------------------------------------------------------ 내 입모양 등록
+    def start_registration(self, then_lesson: bool = False):
+        if self.runner is not None:
+            self.stop_lesson_quiet()
+            self.runner = None
+        self.reg = ShapeRegistration(neutral_width=self.ctx.neutral_width())
+        self._reg_then_lesson = then_lesson
+        if self.ctx.pipeline is not None:
+            self.ctx.pipeline.target_mean = None
+        self._clear_result()
+        for w in (self.reading_label, self.meaning_label, self.source_label):
+            w.setText("")
+        self._show_shape()
+        self._update_buttons()
+
+    def _show_shape(self):
+        shape = self.reg.shape
+        if shape is None:
+            return
+        n = len(SHAPES)
+        self.item_label.setText(shape.label)
+        self.hint_label.setText(f"💡 {shape.hint}")
+        self.lesson_bar.setValue(int(100 * self.reg.index / n))
+        self.phase_label.setText(f"내 입모양 등록 {self.reg.index + 1}/{n}: ‘{shape.label}’ 입모양을 만들어 주세요")
+
+    def cancel_registration(self):
+        then = self._reg_then_lesson
+        self.reg = None
+        self._reg_then_lesson = False
+        self.item_label.setText("")
+        self.hint_label.setText("")
+        if then:  # 이번 레슨은 기본 목표값으로 (다음 레슨 때 다시 물어봄)
+            self._start_lesson_now()
+        else:
+            self.phase_label.setText("등록을 건너뛰었어요. 기본 입모양으로 채점해요.")
+            self._update_buttons()
+
+    def _on_registration_frame(self, res, now: float):
+        reg = self.reg
+        event = reg.feed(res.lip, now)
+        if event == "done":
+            self.ctx.set_mouth_shapes(reg.results)
+            if reg.neutral_width:
+                self.ctx.set_neutral_width(reg.neutral_width)
+                if self.ctx.pipeline is not None:
+                    self.ctx.pipeline.neutral_width = reg.neutral_width
+            then = self._reg_then_lesson
+            self.reg = None
+            self._reg_then_lesson = False
+            self.item_label.setText("✅")
+            self.hint_label.setText("")
+            self.lesson_bar.setValue(100)
+            self.progress_changed.emit()
+            if then:
+                self._start_lesson_now()
+            else:
+                self.phase_label.setText("내 입모양을 등록했어요! 이제 내 얼굴 기준으로 채점해요.")
+                self._update_buttons()
+            return
+        if event in ("saved", "retry"):
+            self._show_shape()
+        self.timer_bar.setValue(int(reg.progress(now) * 100))
+        shape = reg.shape
+        if res.face_turned:
+            self.phase_label.setText("고개를 돌리지 말고 카메라를 정면으로 봐 주세요.")
+        elif res.lip is None:
+            self.phase_label.setText("얼굴이 보이지 않아요. 카메라 정면에 앉아 주세요.")
+        elif reg.phase == RegPhase.RECORD:
+            self.phase_label.setText(f"‘{shape.label}’ 그대로 유지하세요! 재는 중… ({reg.index + 1}/{len(SHAPES)})")
+        elif event == "retry" or reg.retries:
+            self.phase_label.setText(f"얼굴이 잘 안 보여서 ‘{shape.label}’를 다시 잴게요. 정면을 봐 주세요.")
+        else:
+            self._show_shape()
+
+    def _start_lesson_now(self):
         lang = self.lang_box.currentData()
         level = int(self.level_box.currentData())
         self.ctx.settings.update(language=lang, level=level)
@@ -240,6 +330,9 @@ class LessonPage(QWidget):
         self._update_buttons()
 
     def stop_lesson(self):
+        if self.reg is not None:
+            self.cancel_registration()
+            return
         self.stop_lesson_quiet()
         self.runner = None
         self.phase_label.setText("레슨을 멈췄어요. ‘레슨 시작’으로 다시 시작해요.")
@@ -372,9 +465,12 @@ class LessonPage(QWidget):
     def on_frame(self, img, res, fps: float):
         self.video.show_image(img)
         self.fps_label.setText(f"FPS {fps:.1f}" + ("  ⚠ 흐림" if res.blurry else ""))
+        now = time.perf_counter()
+        if self.reg is not None:
+            self._on_registration_frame(res, now)
+            return
         if self.runner is None:
             return
-        now = time.perf_counter()
         r = self.runner
         if self.ctx.pipeline is not None:
             self.ctx.pipeline.target_mean = r.current_target(now)
