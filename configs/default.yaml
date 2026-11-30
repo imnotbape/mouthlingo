@@ -9,12 +9,22 @@ model:
 
 preprocess:
   clahe_clip: 2.0
+  clahe_tile: 8          # CLAHE 타일 개수 (가로·세로)
+  gamma: 1.0             # 1.0 이면 감마 보정 안 함
   method: clahe          # clahe | global | none
   blur_threshold: 10.0   # FFT 흐림 판정 기준
 
 scoring:
   pass_score: 70
   dtw_window: null
+
+# 판정 값 (python main.py --dev 개발 모드 슬라이더로 조정해 볼 수 있음)
+lesson:
+  judge_enter: 70        # SoundJudge 진입 점수 (히스테리시스 위)
+  judge_exit: 60         # 이탈 점수 (아래)
+  judge_alpha: 0.4       # 점수 EMA α
+  hold_frames: 10        # 통과까지 유지할 프레임 수
+  seconds_per_viseme: 0.7
 
 languages: [ko, ja, en]
 

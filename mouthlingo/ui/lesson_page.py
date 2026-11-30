@@ -222,7 +222,8 @@ class LessonPage(QWidget):
         items = get_items(lang, level)
         review = storage.load_review_queue(self.ctx.conn, self.ctx.user.id, lang)
         self.runner = LessonRunner(items, self.ctx.targets, review,
-                                   neutral_width=self.ctx.neutral_width(), prompt_seconds=2.5)
+                                   neutral_width=self.ctx.neutral_width(), prompt_seconds=2.5,
+                                   **self.ctx.lesson_params.kwargs())
         self.session_id = storage.start_session(self.ctx.conn, self.ctx.user.id, lang, level)
         now = time.perf_counter()
         phase = self.runner.start(now)
