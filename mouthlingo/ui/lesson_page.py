@@ -170,8 +170,14 @@ class LessonPage(QWidget):
         side_w.setLayout(side)
         side_w.setFixedWidth(340)
 
+        self.legend_label = QLabel(
+            '<span style="color:#e040e0; font-weight:bold">┅ 분홍 점선</span> 목표 입모양(가이드) &nbsp;&nbsp; '
+            '<span style="color:#00b000; font-weight:bold">━ 초록 실선</span> 지금 내 입모양')
+        video_col = QVBoxLayout()
+        video_col.addWidget(self.video, 1)
+        video_col.addWidget(self.legend_label)
         middle = QHBoxLayout()
-        middle.addWidget(self.video, 1)
+        middle.addLayout(video_col, 1)
         middle.addWidget(side_w)
 
         bottom = QHBoxLayout()
@@ -222,7 +228,8 @@ class LessonPage(QWidget):
         items = get_items(lang, level)
         review = storage.load_review_queue(self.ctx.conn, self.ctx.user.id, lang)
         self.runner = LessonRunner(items, self.ctx.targets, review,
-                                   neutral_width=self.ctx.neutral_width(), prompt_seconds=2.5)
+                                   neutral_width=self.ctx.neutral_width(), prompt_seconds=2.5,
+                                   **self.ctx.lesson_params.kwargs())
         self.session_id = storage.start_session(self.ctx.conn, self.ctx.user.id, lang, level)
         now = time.perf_counter()
         phase = self.runner.start(now)

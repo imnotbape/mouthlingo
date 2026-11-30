@@ -52,8 +52,10 @@ class Pipeline:
     def __init__(self, config: dict | None = None, analyzer=None, lazy: bool = False):
         cfg = config or {}
         pre = cfg.get("preprocess", {})
-        self.lighting = pre.get("method", "clahe")       # clahe | global | none
+        self.lighting = pre.get("method", "none")        # none | clahe | global
         self.clahe_clip = float(pre.get("clahe_clip", preprocess.DEFAULT_CLAHE_CLIP))
+        self.clahe_tile = int(pre.get("clahe_tile", preprocess.DEFAULT_CLAHE_TILE[0]))
+        self.gamma = float(pre.get("gamma", 1.0))         # 1.0 이면 감마 보정 안 함
         self.blur_threshold = float(pre.get("blur_threshold", preprocess.DEFAULT_BLUR_THRESHOLD))
         self.neutral_width = DEFAULT_NEUTRAL_WIDTH
         self.target_mean: np.ndarray | None = None       # 목표 입모양 [opening, width, ...]
@@ -100,10 +102,13 @@ class Pipeline:
             timestamp_ms = int((time.perf_counter() - self._t0) * 1000)
 
         # 2단계 전처리
-        if self.lighting == "none":
+        gamma = None if abs(self.gamma - 1.0) < 1e-6 else self.gamma
+        if self.lighting == "none" and gamma is None:
             pre = frame.copy()
         else:
-            pre = preprocess.correct_lighting(frame, self.lighting, clip_limit=self.clahe_clip)
+            tile = max(1, int(self.clahe_tile))
+            pre = preprocess.correct_lighting(frame, self.lighting, clip_limit=self.clahe_clip,
+                                              tile_grid_size=(tile, tile), gamma=gamma)
         if self._count % BLUR_EVERY == 0:
             self._blurry, self._blur_score = self.check_blur(pre)
         self._count += 1
@@ -124,6 +129,8 @@ class Pipeline:
                 output.draw_target(out, landmarks, self.target_mean, self.neutral_width)
             if self.show_landmarks:
                 output.draw_lips(out, landmarks)
+            if self.target_mean is not None:
+                output.draw_legend(out, show_guide=True, show_live=self.show_landmarks)
         output.draw_fps(out, fps)
         row = 1
         if self.analyzer is None:

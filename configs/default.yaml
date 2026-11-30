@@ -3,18 +3,31 @@ camera:
   index: 0
   width: 1280
   height: 720
+  backend: auto   # auto(MSMF 먼저, 안 되면 DirectShow) | msmf | dshow | any
+  mirror: true    # 셀카 모드: 좌우 반전해서 보여 주고 분석한다
 
 model:
   face_landmarker: models/face_landmarker.task
 
 preprocess:
   clahe_clip: 2.0
-  method: clahe          # clahe | global | none
+  clahe_tile: 8          # CLAHE 타일 개수 (가로·세로)
+  gamma: 1.0             # 1.0 이면 감마 보정 안 함
+  method: none           # none | clahe | global. 밝은 방에서는 none 이 인식률 같고 더 빠름(실측 100% vs 100%, 11.5ms vs 19.1ms)
   blur_threshold: 10.0   # FFT 흐림 판정 기준
 
 scoring:
   pass_score: 70
   dtw_window: null
+
+# 판정 값 (python main.py --dev 개발 모드 슬라이더로 조정해 볼 수 있음)
+lesson:
+  judge_enter: 70        # SoundJudge 진입 점수 (히스테리시스 위)
+  judge_exit: 60         # 이탈 점수 (아래)
+  judge_alpha: 0.4       # 점수 EMA α
+  hold_seconds: 0.2      # Lv1: 목표 입모양을 이만큼(초) 유지하면 통과. 실제 FPS 로 프레임 수를 계산한다
+  sound_timeout: 10      # Lv1: 개별 소리 최대 시간(초). 지나면 그동안 최고 점수로 끝
+  seconds_per_syllable: 3.0  # Lv2 단어·Lv3 문장: 음절당 시간(초)
 
 languages: [ko, ja, en]
 

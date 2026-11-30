@@ -48,14 +48,59 @@ python main.py
 
 1. **레슨**에서 언어와 레벨(Lv1 개별 소리, Lv2 단어, Lv3 짧은 문장)을 고르고 `레슨 시작`
 2. 처음 한 번은 입에 힘을 빼고 다문 채 1~2초 정면을 보면 무표정 입 폭을 잽니다 (프로필마다 저장)
-3. 문항을 소리로 들려준 뒤 화면의 점선(목표 입모양)을 따라 합니다
-   - Lv1: 목표 입모양을 잠깐 유지하면 통과, 8초가 지나면 최고 점수로 끝
-   - Lv2·3: 정해진 시간 동안 따라 하면 DTW로 소리별 점수를 냅니다
+3. 문항을 소리로 들려준 뒤 화면의 분홍 점선(목표 입모양)을 따라 합니다. 초록 실선은 지금 내 입모양이에요
+   - Lv1: 목표 입모양을 0.2초 유지하면 통과, 10초가 지나면 최고 점수로 끝
+   - Lv2·3: 음절당 3초씩 따라 하면 DTW로 소리별 점수를 냅니다
+   - 시간은 `configs/default.yaml` 의 `lesson` 항목(`hold_seconds`, `sound_timeout`, `seconds_per_syllable`)에서 바꿉니다
 4. 점수·판정·XP·코칭 문장이 나오고 `다음` / `다시 하기`로 진행합니다
+
+Lv2·3 결과에는 DTW 점수와 별도로 **말 리듬 점수**가 붙습니다 (`mouthlingo/vision/rhythm.py`, 9장 FFT).
+시도 동안 모은 입 벌림 시계열을 30 Hz로 재표본화하고 해닝 창을 씌워 FFT한 뒤, 0.2~8 Hz 음절 대역의
+스펙트럼 유사도(60%)와 주 리듬 주파수 일치도(40%)로 문항의 기준 리듬(viseme 시간표로 만든 목표 입 벌림)과 비교합니다.
+입을 거의 움직이지 않으면 감점되고, 리포트의 최근 시도 표와 요약에 리듬 점수가 나옵니다.
+
+### 개발 모드 (임계값 실시간 조정)
+
+`python main.py --dev`로 켜거나, 앱에서 `F12` 또는 설정 화면의 `개발 모드`를 누르면 오른쪽에 슬라이더 창이 열립니다 (4장 트랙바).
+CLAHE clip·타일 수, 감마, 흐림 기준은 다음 프레임부터, 판정 진입/이탈 점수·EMA α·유지 시간·개별 소리 최대 시간·음절당 시간은 다음 시도부터 반영됩니다.
+아래에는 FPS·흐림 점수·밝기·입모양 특징과 마지막 시도의 리듬 스펙트럼(기준 점선, 나 파랑)이 보입니다.
+`값 저장`은 `results/dev_params.yaml`에 쓰며, 원본 `configs/default.yaml`은 직접 옮겨 적습니다.
+OpenCV 창에서 트랙바로 보려면 `python main.py --cv --dev` (`s` 저장, `q` 종료).
 
 `.env`에 `GEMINI_API_KEY`가 있으면 Gemini 코칭과 TTS를 쓰고, 없으면 오프라인 문장과 pyttsx3 음성을 씁니다.
 기록은 `data/mouthlingo.db`(SQLite, 숫자만 저장)에 남고, 리포트에서 CSV로 내보낼 수 있습니다.
 예전 OpenCV 창으로 파이프라인만 보려면 `python main.py --cv` (q로 종료).
+
+## 키 조작
+
+| 어디서 | 키 · 명령 | 동작 |
+| --- | --- | --- |
+| 실행 | `python main.py` | 앱 실행 (프로필 · 레슨 · 리포트 · 설정) |
+| 실행 | `python main.py --dev` | 앱 + 개발 모드 슬라이더 창 |
+| 실행 | `python main.py --cv` | OpenCV 창으로 파이프라인만 보기 |
+| 실행 | `python main.py --cv --dev` | OpenCV 창 + 트랙바 |
+| 앱 | `F12` | 개발 모드 창 열기 / 닫기 |
+| 앱 | 창 닫기(X) | 레슨 기록 저장 후 웹캠 · 모델 정리하고 종료 |
+| OpenCV 창 | `q` | 종료 |
+| OpenCV 창 (`--dev`) | `s` | 트랙바 값을 `results/dev_params.yaml`에 저장 |
+
+레슨 버튼: `레슨 시작` · `그만하기` · `무표정 다시 보정` · `🔊 다시 듣기` · `바로 시작`(듣기 건너뛰기) · `다시 하기` · `다음 ▶`
+
+## 오류 해결
+
+| 증상 | 원인과 해결 |
+| --- | --- |
+| "웹캠 0번을 열 수 없습니다" / 영상이 안 나옴 | 다른 앱(Zoom, Teams, 카메라 앱)이 웹캠을 쓰고 있는지 닫아 보세요. Windows 설정 › 개인 정보 › 카메라에서 "데스크톱 앱이 카메라에 액세스" 를 켜세요. 노트북 카메라 차단 스위치 · 단축키도 확인하고, 설정 화면에서 카메라 번호를 1로 바꿔 `카메라 다시 연결`을 눌러 보세요. |
+| 영상 대신 카메라에 X 표시된 아이콘만 나옴 | DirectShow 로 열 때 생기는 현상입니다. `configs/default.yaml` 의 `camera.backend` 를 `auto`(기본, Media Foundation 먼저) 또는 `msmf` 로 두세요. 좌우 반전(셀카 모드)은 `camera.mirror` 로 켜고 끕니다. |
+| 카메라 차단 그림만 나오고 FPS가 2 이하 | 개인 정보 설정이나 차단 스위치로 막힌 상태입니다. 위와 같이 확인하세요. |
+| 앱이 아무 창 없이 꺼짐 (종료 코드 `0xC0000409` 등) | 네이티브 라이브러리(MediaPipe, Qt) 크래시입니다. `results/crash.log`에 마지막 파이썬 위치가 남으니 확인하세요. `opencv-python`이 `opencv-contrib-python`과 같이 깔려 있으면 `pip uninstall opencv-python` 후 다시 설치하세요. |
+| "입술 분석 모델을 불러오지 못했어요" / 화면에 NO MODEL | `models/face_landmarker.task`가 없습니다. 위 설치 항목의 명령으로 받으세요. |
+| 화면에 NO FACE | 얼굴이 정면으로 보이게 앉고, 너무 어두우면 조명을 켜세요. |
+| 화면에 BLUR | 초점이 안 맞거나 움직임이 큽니다. 잠시 멈추거나, 개발 모드에서 흐림 기준을 낮춰 보세요. |
+| 코칭이 늘 같은 문장, 음성이 기계음 | `.env`가 없거나 `GEMINI_API_KEY`가 비어 있어 오프라인 모드로 동작 중입니다. `copy .env.example .env` 후 키를 넣으세요. 설정 화면의 "Gemini 상태"로 확인할 수 있습니다. |
+| Gemini 오류 402 · 429 (결제 · 할당량) | 앱은 멈추지 않고 오프라인 문장과 pyttsx3 음성으로 바꿉니다. 할당량이 풀리거나 결제를 확인하면 다음 문항부터 다시 Gemini를 씁니다. 쓰지 않으려면 설정에서 Gemini 사용을 끄세요. |
+| 소리가 안 남 | 출력 장치가 없거나 PortAudio 문제입니다. Windows 소리 설정에서 기본 장치를 확인하세요. 설정 화면에서 음성 안내를 끌 수도 있습니다. |
+| `pip install` 실패 | Python 3.14와 위 `requirements.txt` 버전으로 확인했습니다. 다른 버전이면 `.venv`를 새로 만들어 보세요. |
 
 ## 발음 사전과 문장 데이터
 
@@ -86,7 +131,7 @@ python scripts/fetch_tatoeba.py    # Tatoeba 문장 → data/sentences.json (+ �
 ## 테스트
 
 ```powershell
-pip install pytest
+pip install -r requirements-dev.txt   # requirements.txt + pytest
 pytest
 ```
 

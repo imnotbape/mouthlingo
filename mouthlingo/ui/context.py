@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 
 from mouthlingo import storage
+from mouthlingo.vision import tuning
 from mouthlingo.vision.decision import load_targets
 
 log = logging.getLogger(__name__)
@@ -28,6 +29,26 @@ DEFAULT_SETTINGS = {
 }
 
 
+class LessonParams:
+    """레슨 판정 값 (LessonRunner 인자). 설정 파일 lesson 항목 → 개발 모드 슬라이더로 조정."""
+
+    def __init__(self, overrides: dict | None = None):
+        for t in tuning.TUNABLES:
+            if t.owner == "lesson":
+                setattr(self, t.key, t.default)
+        for k, v in (overrides or {}).items():
+            if k in tuning.BY_KEY and tuning.BY_KEY[k].owner == "lesson":
+                tuning.write_value(self, tuning.BY_KEY[k], v)
+
+    def kwargs(self) -> dict:
+        out = {}
+        for t in tuning.TUNABLES:
+            if t.owner == "lesson":
+                v = getattr(self, t.key)
+                out[t.key] = int(v) if t.integer else float(v)
+        return out
+
+
 def load_config(path: Path = CONFIG_PATH) -> dict:
     with open(path, encoding="utf-8") as f:
         return yaml.safe_load(f)
@@ -45,6 +66,7 @@ class AppContext:
         self._load_settings()
         self.user = self._initial_user()
         self.pipeline = None  # MainWindow 가 만든다
+        self.lesson_params = LessonParams(self.config.get("lesson"))
 
     # ---------------- 설정 파일
     def _load_settings(self) -> None:

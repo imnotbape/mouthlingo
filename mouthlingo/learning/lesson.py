@@ -4,15 +4,19 @@ UI(Qt)와 분리된 순수 파이썬 상태 기계라서 합성 특징으로 테
 UI는 프레임마다 feed() 를 부르고, phase 와 반환된 이벤트를 보고 화면을 바꾼다.
 
 레벨별 채점
-    Lv1 개별 소리 : SoundJudge(히스테리시스 + N프레임 유지)로 실시간 판정.
+    Lv1 개별 소리 : SoundJudge(히스테리시스 + hold_seconds 초 유지)로 실시간 판정.
+                    유지 시간은 실제 FPS 로 프레임 수로 바꿔 쓴다 (FPS 가 낮아도 같은 0.2초).
                     통과하면 바로 끝, sound_timeout 초가 지나면 그동안 최고 점수로 끝.
-    Lv2 단어 / Lv3 문장 : viseme 수에 맞춘 시간 동안 특징을 모은 뒤 score_word(DTW).
+    Lv2 단어 / Lv3 문장 : 음절 수 × seconds_per_syllable 초 동안 특징을 모은 뒤 score_word(DTW).
+                    그 시간을 viseme 수로 나눠 화면 가이드가 차례로 넘어간다.
+                    같은 시계열의 입 벌림으로 FFT 리듬 점수(vision.rhythm)도 따로 낸다.
 
 문항의 입모양 이름(open, spread, round ...)은 VISEME_SOUNDS 로 data/targets.json 의
 소리 id(ko:a, en:f ...)에 대응시킨다. Lv1 문항은 ITEM_SOUNDS 로 더 정확한 소리를 고른다.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -25,6 +29,7 @@ from mouthlingo.vision.decision import (
     FEATURE_NAMES, MouthFeatures, SoundJudge, SoundTarget, score_sound, score_word,
 )
 from mouthlingo.vision.features import NeutralCalibration
+from mouthlingo.vision.rhythm import RhythmScore, score_rhythm
 
 FEATURE_LABELS = {"opening": "입 벌림", "width": "입 폭", "roundness": "입술 둥글기",
                   "teeth": "치아·아랫입술"}
@@ -83,6 +88,37 @@ class AttemptResult:
     review_cleared: bool = False
     features: dict = field(default_factory=dict)  # 숫자만 (평균 특징 등)
     detail: str = ""
+    rhythm: RhythmScore | None = None  # Lv2·3 FFT 리듬 (비교할 수 없으면 None)
+
+
+_SMALL_KANA = set("ぁぃぅぇぉゃゅょゎァィゥェォャュョヮ")
+_KANA = re.compile(r"[぀-ゟ゠-ヿ]")
+_KANJI = re.compile(r"[一-鿿]")
+_EN_VOWELS = re.compile(r"[aeiouy]+")
+
+
+def count_syllables(item: Item, n_visemes: int = 0) -> int:
+    """문항의 음절 수 (단어·문장 시간 계산용 근사).
+
+    한국어: 한글 글자 수. 일본어: 가나 박자 수(작은 ゃ 등은 빼고), 한자는 글자당 2박으로 어림.
+    영어: 단어마다 모음 묶음 수(끝의 묵음 e 는 뺌). 못 세면 viseme 2개를 1음절로 본다.
+    """
+    text = item.text or ""
+    n = 0
+    if item.language == "ko":
+        n = sum(1 for ch in text if "가" <= ch <= "힣")
+    elif item.language == "ja":
+        n = sum(1 for ch in text if _KANA.match(ch) and ch not in _SMALL_KANA)
+        n += 2 * len(_KANJI.findall(text))
+    elif item.language == "en":
+        for word in re.findall(r"[a-z']+", text.lower()):
+            k = len(_EN_VOWELS.findall(word))
+            if word.endswith("e") and not word.endswith(("le", "ee")) and k > 1:
+                k -= 1
+            n += max(k, 1)
+    if n <= 0:
+        n = max(1, round(n_visemes / 2))
+    return n
 
 
 class LessonRunner:
@@ -95,7 +131,9 @@ class LessonRunner:
                  review: ReviewQueue | None = None, neutral_width: float | None = None,
                  calib_seconds: float = 1.5, prompt_seconds: float = 1.5,
                  sound_timeout: float = 8.0, hold_frames: int = 10,
-                 seconds_per_viseme: float = 0.7, extra_reviews: int = 3):
+                 seconds_per_viseme: float = 0.7, extra_reviews: int = 3,
+                 judge_enter: float = 70.0, judge_exit: float = 60.0, judge_alpha: float = 0.4,
+                 hold_seconds: float | None = None, seconds_per_syllable: float | None = None):
         if not items:
             raise ValueError("레슨 문항이 없습니다")
         self.items = list(items)
@@ -108,6 +146,15 @@ class LessonRunner:
         self.sound_timeout = sound_timeout
         self.hold_frames = hold_frames
         self.seconds_per_viseme = seconds_per_viseme
+        # 값이 있으면 위 두 값 대신 쓴다: 유지는 초 단위(FPS 로 프레임 수 환산), 단어는 음절당 초
+        self.hold_seconds = hold_seconds
+        self.seconds_per_syllable = seconds_per_syllable
+        self._frame_dt = 1 / 30  # 프레임 간격 EMA (유지 시간 → 프레임 수 환산용)
+        self._last_now: float | None = None
+        # SoundJudge 히스테리시스 설정 (개발 모드 슬라이더로 바꿀 수 있음, 다음 시도부터 반영)
+        self.judge_enter = judge_enter
+        self.judge_exit = judge_exit
+        self.judge_alpha = judge_alpha
         self.max_turns = len(self.items) + extra_reviews
 
         self.phase = Phase.IDLE
@@ -124,6 +171,7 @@ class LessonRunner:
         self._judge: SoundJudge | None = None
         self._best = 0.0
         self._seq: list[MouthFeatures] = []
+        self._seq_t: list[float] = []  # _seq 각 프레임의 시도 시작 후 시각 (리듬 FFT 용)
 
     # ------------------------------------------------------------ 상태 조회
     @property
@@ -140,10 +188,29 @@ class LessonRunner:
         done = len(self.items) - len(self.remaining)
         return done / len(self.items)
 
+    @property
+    def syllables(self) -> int:
+        if self.current is None:
+            return 0
+        return count_syllables(self.current, len(self.sounds))
+
+    @property
+    def viseme_seconds(self) -> float:
+        """단어·문장에서 가이드 입모양 하나에 주는 시간."""
+        if self.seconds_per_syllable and self.sounds:
+            return self.seconds_per_syllable * self.syllables / len(self.sounds)
+        return self.seconds_per_viseme
+
     def attempt_duration(self) -> float:
         if self.is_word:
-            return self.seconds_per_viseme * len(self.sounds) + 0.8
+            return self.viseme_seconds * len(self.sounds) + 0.8
         return self.sound_timeout
+
+    def hold_frames_now(self) -> int:
+        """지금 FPS 기준 유지 프레임 수."""
+        if self.hold_seconds is None:
+            return self.hold_frames
+        return max(1, int(round(self.hold_seconds / max(self._frame_dt, 1e-3))))
 
     def time_left(self, now: float) -> float:
         if self.phase == Phase.ATTEMPT:
@@ -156,7 +223,7 @@ class LessonRunner:
         """지금 따라 해야 할 viseme 위치. 단어는 시간에 따라 넘어간다."""
         if not (self.is_word and self.phase == Phase.ATTEMPT) or not self.sounds:
             return 0
-        k = int((now - self._t0 - 0.4) / self.seconds_per_viseme)
+        k = int((now - self._t0 - 0.4) / self.viseme_seconds)
         return int(np.clip(k, 0, len(self.sounds) - 1))
 
     def current_target(self, now: float) -> np.ndarray | None:
@@ -203,9 +270,13 @@ class LessonRunner:
         self._t0 = now
         self._best = 0.0
         self._seq = []
+        self._seq_t = []
         self._judge = None
         if not self.is_word:
-            self._judge = SoundJudge(self.targets[self.sounds[0]], hold_frames=self.hold_frames)
+            self._judge = SoundJudge(self.targets[self.sounds[0]],
+                                     enter=self.judge_enter,
+                                     exit=min(self.judge_exit, self.judge_enter),
+                                     hold_frames=self.hold_frames_now(), alpha=self.judge_alpha)
 
     def retry(self, now: float) -> None:
         """같은 문항을 다시 한다 (결과 화면에서)."""
@@ -227,6 +298,9 @@ class LessonRunner:
 
         이벤트: "calibrated", "attempt", "result"
         """
+        if self._last_now is not None and 0 < now - self._last_now < 1.0:
+            self._frame_dt = 0.9 * self._frame_dt + 0.1 * (now - self._last_now)
+        self._last_now = now
         if self.phase == Phase.CALIBRATING:
             if self.calibration.add(lip, now):
                 self._next_item(now)
@@ -246,11 +320,13 @@ class LessonRunner:
         if self.is_word:
             if mouth is not None:
                 self._seq.append(mouth)
+                self._seq_t.append(elapsed)
             if elapsed >= self.attempt_duration():
                 self._finish_word()
                 return "result"
             return None
 
+        self._judge.hold_frames = self.hold_frames_now()
         state = self._judge.update(mouth)
         self.live_score = state.score
         self.hold_progress = state.progress
@@ -267,14 +343,15 @@ class LessonRunner:
         return None
 
     # ------------------------------------------------------------ 채점 마무리
-    def _record(self, score: float, wrong: str | None, features: dict, detail: str) -> None:
+    def _record(self, score: float, wrong: str | None, features: dict, detail: str,
+                rhythm: RhythmScore | None = None) -> None:
         score = float(np.clip(score, 0.0, 100.0))
         cleared = self.review.record(self.current.id, score)
         if self.current.id in self.remaining:
             self.remaining.remove(self.current.id)
         self.turns += 1
         res = AttemptResult(self.current, score, grade_score(score), wrong, cleared,
-                            features, detail)
+                            features, detail, rhythm)
         self.results.append(res)
         self.last_result = res
         self.phase = Phase.RESULT
@@ -302,7 +379,12 @@ class LessonRunner:
         feats = {"frames": len(seq), "mean": seq.mean(axis=0).round(4).tolist(),
                  "segments": [round(s.score, 1) for s in ws.segments]}
         detail = " / ".join(f"{s.label} {s.score:.0f}" for s in ws.segments)
-        self._record(ws.score, wrong, feats, detail)
+        rhythm = score_rhythm(self._seq_t, seq[:, 0], self.sounds, self.targets,
+                              self.viseme_seconds, self.attempt_duration())
+        if rhythm is not None:
+            feats["rhythm"] = rhythm.to_dict()
+            detail += "\n" + rhythm.summary()
+        self._record(ws.score, wrong, feats, detail, rhythm)
 
 
 def summarize_live(mouth: MouthFeatures | None, target: SoundTarget) -> float:

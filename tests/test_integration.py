@@ -145,3 +145,38 @@ def test_lesson_all_levels_have_items():
     for lang in ("ko", "ja", "en"):
         for lv in (1, 2, 3):
             assert get_items(lang, lv)
+
+
+def test_count_syllables_per_language():
+    from mouthlingo.learning.items import Item
+    from mouthlingo.learning.levels import Level
+    from mouthlingo.learning.lesson import count_syllables
+
+    def it(lang, text):
+        return Item(id="x", language=lang, level=Level(2), text=text)
+    assert count_syllables(it("ko", "바나나")) == 3
+    assert count_syllables(it("ja", "きょう")) == 2  # 작은 ょ 는 박자에 안 셈
+    assert count_syllables(it("en", "fan")) == 1
+    assert count_syllables(it("en", "Don't slam the door.")) == 4
+    assert count_syllables(it("en", ""), n_visemes=6) == 3
+
+
+def test_word_time_follows_syllables():
+    item = get_item("en-w-fan")  # 1음절, viseme 2개
+    r = LessonRunner([item], TARGETS, neutral_width=0.55, prompt_seconds=0.1,
+                     seconds_per_syllable=3.0)
+    r.start(0.0)
+    r.feed(None, None, 0.2)
+    assert r.attempt_duration() == pytest.approx(3.0 + 0.8)
+    assert r.viseme_seconds == pytest.approx(1.5)
+
+
+def test_hold_seconds_uses_measured_fps():
+    r = LessonRunner([get_item("ko-s-a")], TARGETS, neutral_width=0.55, prompt_seconds=0.0,
+                     hold_seconds=0.2)
+    r.start(0.0)
+    t = 0.0
+    for _ in range(80):  # 15 FPS 로 들어오는 프레임
+        t += 1 / 15
+        r.feed(None, None, t)
+    assert r.hold_frames_now() == 3  # 0.2초 × 15 FPS
