@@ -1,11 +1,12 @@
-opencv-contrib-python
-mediapipe
-numpy
-pandas
-matplotlib
-pyyaml
-python-dotenv
-google-genai
-pyttsx3
-sounddevice
-PySide6
+# Python 3.14 (Windows) 에서 확인한 버전. opencv-python 은 같이 설치하지 말 것 (contrib 과 충돌)
+opencv-contrib-python==5.1.0.95
+mediapipe==1.2.3
+numpy==2.5.5
+pandas==3.1.1
+matplotlib==3.11.2
+PyYAML==6.0.4
+python-dotenv==1.2.4
+google-genai==3.6.1
+pyttsx3==2.99
+sounddevice==0.5.6
+PySide6==6.12.0
