@@ -2,7 +2,7 @@
 
 사용 예 (프로젝트 폴더에서)
     python scripts/run_benchmark.py                    # 전체 실험, 합성 프레임
-    python scripts/run_benchmark.py --only latency --source camera:0 --frames 300
+    python scripts/run_benchmark.py --only latency --source camera:0 --frames 300   (미리보기 창, q 로 멈춤)
     python scripts/run_benchmark.py --only latency --source data/sample.mp4
     python scripts/run_benchmark.py --quick            # 빠른 확인용 (적은 반복)
 
@@ -41,6 +41,11 @@ def parse_args(argv=None):
     p.add_argument("--source", default="synthetic",
                    help="지연 측정 입력: synthetic | camera:<번호> | 영상 파일 | 이미지 폴더")
     p.add_argument("--frames", type=int, default=150, help="지연 측정 프레임 수")
+    p.add_argument("--backend", default="auto", choices=("auto", "msmf", "dshow", "any"),
+                   help="카메라 백엔드 (앱과 같은 기본값 auto: MSMF 먼저, 안 되면 DirectShow)")
+    p.add_argument("--no-preview", action="store_true", help="카메라 미리보기 창을 띄우지 않음")
+    p.add_argument("--wait-face", type=float, default=10.0,
+                   help="카메라 입력일 때 얼굴이 잡힐 때까지 기다리는 최대 초 (0 이면 바로 측정)")
     p.add_argument("--model", default=str(ROOT / "models" / "face_landmarker.task"),
                    help="FaceLandmarker 모델 경로 (없으면 랜드마크 단계 생략)")
     p.add_argument("--no-landmark", action="store_true", help="랜드마크 단계 생략")
@@ -49,11 +54,13 @@ def parse_args(argv=None):
     return p.parse_args(argv)
 
 
-def _frames_for(source: str, n: int, size):
+def _frames_for(source: str, n: int, size, backend: str = "auto"):
     if source == "synthetic":
-        return latency.synthetic_frames(n, size), f"synthetic"
+        return latency.synthetic_frames(n, size), "synthetic"
     if source.startswith("camera:"):
-        return latency.CameraFrames(int(source.split(":", 1)[1])).frames(n), source
+        cam = latency.CameraFrames(int(source.split(":", 1)[1]), backend=backend)
+        print(f"[latency] 웹캠 {source} 연결 ({cam.backend})", flush=True)
+        return cam.frames(None), source
     path = Path(source)
     if path.is_dir():
         return latency.image_frames(path, n), path.name
@@ -65,11 +72,25 @@ def run_latency(args, out: Path, md: list[str]):
     dfs = []
     sizes = [(720, 1280), (360, 640)] if args.source == "synthetic" else [None]
     for size in sizes:
-        frames, name = _frames_for(args.source, args.frames, size or (720, 1280))
+        frames, name = _frames_for(args.source, args.frames, size or (720, 1280), args.backend)
         if lm is not None:  # VIDEO 모드 타임스탬프를 새로 시작하려고 해상도마다 새로 만든다
             lm.close()
             lm = latency.load_landmarker(args.model)
-        dfs.append(latency.run_latency(frames, lm, source=name))
+        if args.source.startswith("camera:"):
+            preview = None if args.no_preview else _CameraPreview()
+            try:
+                dfs.append(latency.run_latency(
+                    frames, lm, source=name, limit=args.frames,
+                    wait_face=args.wait_face if lm is not None else 0.0,
+                    on_frame=_progress(args.frames, preview), blank_abort=60))
+            except latency.BlankCameraError as e:
+                print(f"[latency] 중단: {e}", flush=True)
+                raise SystemExit(1)
+            finally:
+                if preview is not None:
+                    preview.close()
+        else:
+            dfs.append(latency.run_latency(frames, lm, source=name))
     if lm is not None:
         lm.close()
     import pandas as pd
@@ -84,12 +105,70 @@ def run_latency(args, out: Path, md: list[str]):
            report.md_table(summ.rename(columns={"mean_ms": "mean", "median_ms": "median",
                                                 "p95_ms": "p95", "max_ms": "max"})), "",
            "fps 행의 값은 ms 가 아니라 초당 프레임, face_rate 행은 얼굴 검출 비율이다. "
-           "합성 프레임에는 얼굴이 없어서 랜드마크 시간은 검출 실패 경로의 시간이며, "
-           "채점 단계는 합성 랜드마크로 대신 측정했다. 실제 수치는 `--source camera:0` 으로 다시 잰다.", "",
+           + (_face_note(summ) if args.source.startswith("camera:") else
+              "합성 프레임에는 얼굴이 없어서 랜드마크 시간은 검출 실패 경로의 시간이며, "
+              "채점 단계는 합성 랜드마크로 대신 측정했다. 실제 수치는 `--source camera:0` 으로 다시 잰다."), "",
            "전처리 세부 시간 (pre_* 행, preprocess 에 포함): " + ", ".join(
                f"{r.resolution} 조명 {r.l:.1f} ms · FFT 흐림 {r.f:.1f} ms"
                for r in _pre_breakdown(summ).itertuples()) + ".", "",
            "![](latency_stages.png)", "", "![](latency_timeline.png)", ""]
+
+
+def _face_note(summ) -> str:
+    rate = float(summ[summ.stage == "face_rate"]["mean_ms"].iloc[0])
+    print(f"[latency] 얼굴 검출 비율 {rate:.0%}", flush=True)
+    if rate < 0.8:
+        print("[latency] 경고: 얼굴이 잘 안 잡혀서 랜드마크·채점 시간이 실제와 다를 수 있어요. 다시 재 보세요.",
+              flush=True)
+        return (f"얼굴 검출 비율이 {rate:.0%} 라서 얼굴이 없던 프레임의 랜드마크 시간은 검출 실패 경로의 시간이다 "
+                "(채점은 합성 랜드마크로 대신 측정).")
+    return (f"웹캠 실측: 얼굴 검출 비율 {rate:.0%}. 미리보기 창을 그리는 시간은 실측 FPS 에서 뺐다.")
+
+
+class _CameraPreview:
+    """측정 중 작은 미리보기 창 (거울 화면, 얼굴 검출 여부, 프레임 수). q 로 멈춤."""
+
+    WIN = "Mouthlingo benchmark (q: stop)"
+
+    def show(self, frame, row, info) -> bool:
+        h, w = frame.shape[:2]
+        img = cv2.resize(frame, (640, int(640 * h / w)))
+        if info["blank"]:
+            msg, color = "BLANK CAMERA", (0, 0, 255)
+        elif info["waiting"]:
+            msg, color = ("FACE OK - starting" if row["face"] else "WAITING FOR FACE"), (0, 200, 255)
+        else:
+            msg, color = ("FACE OK" if row["face"] else "NO FACE"), ((0, 200, 0) if row["face"] else (0, 0, 255))
+        n = f"{info['measured']}/{info['limit']}" if info["limit"] else str(info["measured"])
+        cv2.rectangle(img, (0, 0), (640, 34), (0, 0, 0), -1)
+        cv2.putText(img, f"{msg}   frame {n}   face {info['face_rate']:.0%}", (8, 24),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2, cv2.LINE_AA)
+        cv2.imshow(self.WIN, img)
+        return (cv2.waitKey(1) & 0xFF) not in (ord("q"), ord("Q"))
+
+    def close(self):
+        try:
+            cv2.destroyWindow(self.WIN)
+            cv2.waitKey(1)
+        except cv2.error:
+            pass
+
+
+def _progress(limit: int, preview):
+    """콘솔에 진행률·얼굴 비율을 찍고 미리보기를 갱신한다."""
+    state = {"last": -1, "waiting_said": False}
+
+    def cb(frame, row, info):
+        if info["waiting"] and not state["waiting_said"]:
+            print("[latency] 카메라에 얼굴이 보이게 정면을 봐 주세요. 얼굴이 잡히면 측정을 시작해요.", flush=True)
+            state["waiting_said"] = True
+        k = info["measured"]
+        if k and k % 30 == 0 and k != state["last"]:
+            state["last"] = k
+            print(f"[latency] {k}/{limit} 프레임, 얼굴 검출 {info['face_rate']:.0%}", flush=True)
+        return preview.show(frame, row, info) if preview is not None else True
+
+    return cb
 
 
 def _pre_breakdown(summ):

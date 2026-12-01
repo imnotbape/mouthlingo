@@ -70,23 +70,44 @@ def image_frames(folder: str | Path, n: int) -> Iterator[np.ndarray]:
 
 
 class CameraFrames:
-    """카메라 읽기 시간도 재기 위해 (프레임, 읽기 ms) 를 내보낸다."""
+    """카메라 읽기 시간도 재기 위해 (프레임, 읽기 ms) 를 내보낸다.
 
-    def __init__(self, index: int = 0, width: int = 1280, height: int = 720):
+    앱과 똑같이 vision.input.Camera 로 연다 (backend auto: MSMF 먼저, 안 되면 DirectShow).
+    mirror 면 앱처럼 좌우 반전한다.
+    """
+
+    def __init__(self, index: int = 0, width: int = 1280, height: int = 720,
+                 backend: str = "auto", mirror: bool = True):
         from mouthlingo.vision.input import Camera
-        self.cam = Camera(index, width, height)
+        self.cam = Camera(index, width, height, backend)
+        self.backend = self.cam.backend
+        self.mirror = mirror
 
-    def frames(self, n: int):
+    def frames(self, n: int | None = None):
+        """n 장 (None 이면 멈출 때까지) 읽는다."""
         try:
-            for _ in range(n):
+            k = 0
+            while n is None or k < n:
                 t0 = time.perf_counter()
                 ok, frame = self.cam.read()
                 ms = (time.perf_counter() - t0) * 1000
-                if not ok:
+                if not ok or frame is None:
                     break
-                yield cv2.flip(frame, 1), ms
+                k += 1
+                yield (cv2.flip(frame, 1) if self.mirror else frame), ms
         finally:
             self.cam.release()
+
+
+def is_blank(frame: np.ndarray) -> bool:
+    """거의 검거나 한 가지 색뿐인 프레임 (카메라 차단·다른 앱이 사용 중일 때)."""
+    small = cv2.resize(frame, (160, 90), interpolation=cv2.INTER_AREA)
+    gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY) if small.ndim == 3 else small
+    return float(gray.mean()) < 8.0 or float(gray.std()) < 3.0
+
+
+class BlankCameraError(RuntimeError):
+    """카메라가 계속 빈 화면만 줄 때."""
 
 
 # ---------------------------------------------------------------------------
@@ -161,26 +182,68 @@ def run_latency(
     landmarker=None,
     warmup: int = 5,
     source: str = "synthetic",
+    limit: int | None = None,
+    wait_face: float = 0.0,
+    on_frame=None,
+    blank_abort: int = 0,
 ) -> pd.DataFrame:
     """frames: 프레임 iterator, 또는 (프레임, 읽기 ms) iterator (카메라).
 
     앞의 warmup 프레임(모델 초기화·캐시)은 결과에서 뺀다.
+    limit: 잴 프레임 수 (얼굴 기다리는 프레임은 세지 않음). None 이면 frames 가 끝날 때까지.
+    wait_face: 0 보다 크면 얼굴이 처음 잡힐 때까지(최대 그 초) 측정을 시작하지 않는다.
+    on_frame(frame, row, info) -> bool: 미리보기용. False 를 돌려주면 멈춘다.
+        이 함수가 쓴 시간은 실측 FPS(wall_ms)에서 뺀다.
+    blank_abort: 처음부터 이만큼 연속으로 빈 화면이면 BlankCameraError.
     """
     probe = LatencyProbe(landmarker)
     rows = []
     t_prev = None
+    started = wait_face <= 0
+    t_wait = time.perf_counter()
+    blanks = 0
+    seen_image = False
     for i, item in enumerate(frames):
         if isinstance(item, tuple):
             frame, cap_ms = item
         else:
             frame, cap_ms = item, np.nan
+        if blank_abort:
+            if is_blank(frame):
+                blanks += 1
+                if not seen_image and blanks >= blank_abort:
+                    raise BlankCameraError(
+                        f"카메라에서 빈(검은) 화면만 {blanks}장 왔어요. 앱이나 다른 카메라 프로그램을 닫고, "
+                        "Windows 설정 › 개인 정보 › 카메라 허용과 렌즈 가림막을 확인하세요. "
+                        "그래도 안 되면 --backend dshow 로 해 보세요.")
+            else:
+                seen_image = True
         row = probe.process(frame)
+        if not started and (row["face"] or time.perf_counter() - t_wait >= wait_face):
+            started = True
+            if not row["face"]:
+                print(f"[latency] {wait_face:.0f}초 동안 얼굴을 못 찾았어요. 그대로 잽니다.", flush=True)
         now = time.perf_counter()
-        row["wall_ms"] = (now - t_prev) * 1000 if t_prev is not None else np.nan
-        t_prev = now
-        row.update({"frame": i, "capture": cap_ms, "source": source,
+        row["wall_ms"] = (now - t_prev) * 1000 if (t_prev is not None and started) else np.nan
+        row.update({"frame": len(rows), "capture": cap_ms, "source": source,
                     "width": frame.shape[1], "height": frame.shape[0]})
-        rows.append(row)
+        if started:
+            rows.append(row)
+        pause = 0.0
+        if on_frame is not None:
+            t_cb = time.perf_counter()
+            info = {"measured": len(rows), "limit": limit, "waiting": not started,
+                    "face_rate": float(np.mean([r["face"] for r in rows])) if rows else 0.0,
+                    "blank": blank_abort and is_blank(frame)}
+            keep = on_frame(frame, row, info)
+            pause = time.perf_counter() - t_cb
+            if keep is False:
+                break
+        t_prev = now + pause
+        if limit is not None and len(rows) >= limit:
+            break
+    if not rows:
+        raise RuntimeError("측정한 프레임이 없습니다.")
     df = pd.DataFrame(rows)
     df["total"] = df[list(STAGES)].fillna(0).sum(axis=1)
     return df[df.frame >= warmup].reset_index(drop=True)

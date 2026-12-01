@@ -176,6 +176,44 @@ def test_latency_without_landmarker_still_scores():
     assert fps == pytest.approx(1000 / df["total"].mean())
 
 
+class LateFace(FakeLandmarker):
+    """처음 k 번은 얼굴 없음, 그다음부터 얼굴."""
+
+    def __init__(self, pts, k):
+        super().__init__(pts)
+        self.k = k
+
+    def detect(self, frame, ts):
+        self.calls += 1
+        return self.pts if self.calls > self.k else None
+
+
+def test_latency_waits_for_face_and_stops_at_limit():
+    pts = synth.synthetic_landmarks(320, 180)
+    fake = LateFace(pts, k=4)
+    seen = []
+    df = latency.run_latency(latency.synthetic_frames(50, size=(180, 320)), fake, warmup=0,
+                             limit=10, wait_face=30.0,
+                             on_frame=lambda f, r, info: seen.append(info["waiting"]) or True)
+    assert len(df) == 10 and df["face"].all()  # 얼굴 기다린 4장은 빠짐
+    assert seen[:4] == [True] * 4 and not seen[4]
+    assert fake.calls == 14
+
+
+def test_latency_preview_can_stop():
+    df = latency.run_latency(latency.synthetic_frames(50, size=(90, 160)), None, warmup=0,
+                             on_frame=lambda f, r, info: info["measured"] < 3)
+    assert len(df) == 3
+
+
+def test_latency_blank_camera_aborts():
+    black = (np.zeros((90, 160, 3), np.uint8) for _ in range(100))
+    with pytest.raises(latency.BlankCameraError):
+        latency.run_latency(black, None, warmup=0, blank_abort=10)
+    assert latency.is_blank(np.full((90, 160, 3), 128, np.uint8))  # 한 가지 색
+    assert not latency.is_blank(next(latency.synthetic_frames(1, size=(90, 160))))
+
+
 # ---------------------------------------------------------------- 저장 · 스크립트
 def test_md_table():
     t = report.md_table(pd.DataFrame({"a": [1.23456, np.nan], "b": ["x", "y"]}))
