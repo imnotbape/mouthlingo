@@ -94,7 +94,7 @@ OpenCV 창에서 트랙바로 보려면 `python main.py --cv --dev` (`s` 저장,
 | 실행 | `python main.py --cv` | OpenCV 창으로 파이프라인만 보기 |
 | 실행 | `python main.py --cv --dev` | OpenCV 창 + 트랙바 |
 | 앱 | `F12` | 개발 모드 창 열기 / 닫기 |
-| 앱 | 창 닫기(X) | 레슨 기록 저장 후 웹캠 · 모델 정리하고 종료 |
+| 앱 | `Q` · `Ctrl+Q` · 창 닫기(X) | 레슨 기록 저장 후 웹캠 · 모델 정리하고 종료 (이름 입력 칸에서는 `Q`가 글자로 들어감) |
 | OpenCV 창 | `q` | 종료 |
 | OpenCV 창 (`--dev`) | `s` | 트랙바 값을 `results/dev_params.yaml`에 저장 |
 
