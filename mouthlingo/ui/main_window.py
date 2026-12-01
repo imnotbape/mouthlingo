@@ -21,6 +21,7 @@ from mouthlingo.vision.pipeline import Pipeline
 log = logging.getLogger(__name__)
 
 NAV = ["👤 프로필", "🎯 레슨", "📊 리포트", "⚙ 설정"]
+PROFILE_TAB = 0
 LESSON_TAB = 1
 
 
@@ -63,6 +64,13 @@ class MainWindow(QMainWindow):
         self.settings_page.camera_restart.connect(self.restart_camera)
         self.settings_page.recalibrate.connect(self._recalibrate)
         self.settings_page.register_shapes.connect(self._register_shapes)
+        self.profile.face_logged_in.connect(lambda: self.nav.setCurrentRow(LESSON_TAB))
+        self.profile.faces_changed.connect(self.settings_page.refresh)
+        self.settings_page.faces_changed.connect(self.profile.refresh)
+        if self.ctx.face_login_ready():
+            # 얼굴이 등록된 프로필이 있으면 얼굴로 먼저 골라 본다 (못 알아보면 이름으로)
+            self.nav.setCurrentRow(PROFILE_TAB)
+            self.profile.start_login(auto=True)
 
         # 개발 모드: 오른쪽 도킹 창 (F12 또는 설정 화면에서 켜고 끔)
         self.dev_panel = DevPanel(self.ctx, self.lesson)
@@ -96,6 +104,8 @@ class MainWindow(QMainWindow):
         self.settings_page.set_dev_checked(on)
 
     def _on_nav(self, row: int):
+        if row != PROFILE_TAB and self.profile.face_active:
+            self.profile.cancel_face(quiet=True)  # 다른 화면으로 가면 얼굴 촬영·인식을 멈춘다
         self.stack.setCurrentIndex(row)
         page = self.stack.currentWidget()
         if hasattr(page, "refresh"):
@@ -149,6 +159,8 @@ class MainWindow(QMainWindow):
     def _on_frame(self, img, res):
         try:
             fps = self.worker.fps if self.worker else 0.0
+            if self.stack.currentIndex() == PROFILE_TAB:
+                self.profile.on_frame(img, res)
             self.lesson.on_frame(img, res, fps)
             self.dev_panel.on_frame(res, fps)
         except Exception:
