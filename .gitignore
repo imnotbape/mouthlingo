@@ -1,11 +1,10 @@
 .venv/
 .env
 cache/*
-results/*
-!results/benchmark/
+results/
 __pycache__/
 *.pyc
-.idea/workspace.xml
+.idea/
 models/*.task
 .pytest_cache/
 data/*.db
