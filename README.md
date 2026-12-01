@@ -20,7 +20,7 @@ mouthlingo/
   ui/                   PySide6 화면 (프로필·얼굴 로그인, 레슨, 리포트, 설정)
 models/                 face_landmarker.task
 data/ scripts/ tests/
-cache/ results/         실행하면 자동으로 생김 (git에 올리지 않음, 벤치마크 결과만 results/benchmark/)
+cache/ results/         실행하면 자동으로 생김 (git에 올리지 않음)
 ```
 
 ## 설치
@@ -195,7 +195,7 @@ python scripts/run_benchmark.py --only latency --source camera:0 --frames 300   
 python scripts/run_benchmark.py --quick                  # 빠른 확인
 ```
 
-결과는 `results/benchmark/`에 CSV, PNG 그림, 보고서용 표가 담긴 `summary.md`로 저장됩니다.
+결과는 `results/benchmark/`에 CSV, PNG 그림, 보고서용 표가 담긴 `summary.md`로 저장됩니다 (git에는 올리지 않으니 보고서에 쓸 그림·표는 따로 옮겨 두세요).
 
 | 실험 | 내용 | 주요 파일 |
 |---|---|---|
