@@ -231,7 +231,7 @@ def test_run_benchmark_script_writes_outputs(tmp_path):
     spec.loader.exec_module(mod)
     out = mod.main(["--quick", "--only", "latency", "dtw", "--no-landmark", "--frames", "8",
                     "--out", str(tmp_path)])
-    lat, dtw = out / "latency" / "synthetic", out / "dtw"  # 실험별 하위 폴더
+    lat, dtw = out / "latency" / "synthetic_fast", out / "dtw"  # 실험별 하위 폴더
     for f in ("latency_frames.csv", "latency_summary.csv", "latency_stages.png", "summary.md"):
         assert (lat / f).exists(), f
     for f in ("dtw_scores.csv", "dtw_summary.csv", "dtw_distribution.png", "summary.md"):
@@ -239,8 +239,26 @@ def test_run_benchmark_script_writes_outputs(tmp_path):
     assert "DTW" in (dtw / "summary.md").read_text(encoding="utf-8")
     assert "![](latency_stages.png)" in (lat / "summary.md").read_text(encoding="utf-8")
     assert not (out / "summary.md").exists()  # 일부만 돌리면 전체 요약은 안 만듦
-    assert mod.result_dir(out, "latency", mod.parse_args(["--source", "camera:0"])) == out / "latency" / "camera0"
+    assert mod.result_dir(out, "latency", mod.parse_args(["--source", "camera:0"])) == out / "latency" / "camera0_fast"
     assert mod._relink(["![](a.png)"], "blur") == ["![](blur/a.png)"]
+    # 개선 전(full)도 돌리면 전후 비교표가 생긴다
+    mod.main(["--quick", "--only", "latency", "--no-landmark", "--frames", "8", "--mode", "full",
+              "--out", str(tmp_path)])
+    cmp = (out / "latency" / "compare_synthetic.md").read_text(encoding="utf-8")
+    assert "개선 전" in cmp and "pre_blur_fft" in cmp
+
+
+def test_fast_mode_checks_blur_every_10_frames_on_small_image():
+    from mouthlingo.vision.pipeline import BLUR_EVERY
+    frames = list(latency.synthetic_frames(25, size=(720, 1280)))
+    full = latency.run_latency(iter(frames), None, warmup=0, mode="full")
+    fast = latency.run_latency(iter(frames), None, warmup=0, mode="fast")
+    # 흐림 점수는 10프레임마다만 새로 계산 (그 사이에는 앞 값 유지)
+    assert fast["blur_score"].iloc[1:BLUR_EVERY].eq(fast["blur_score"].iloc[0]).all()
+    assert fast["pre_blur_fft"].mean() < full["pre_blur_fft"].mean() / 5
+    assert fast["preprocess"].mean() < full["preprocess"].mean()
+    with pytest.raises(ValueError):
+        latency.LatencyProbe(mode="slow")
 
 
 def test_preprocess_blur_score_is_brightness_invariant_ish():

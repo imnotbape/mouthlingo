@@ -48,6 +48,9 @@ def parse_args(argv=None):
     p.add_argument("--frames", type=int, default=150, help="지연 측정 프레임 수")
     p.add_argument("--backend", default="auto", choices=("auto", "msmf", "dshow", "any"),
                    help="카메라 백엔드 (앱과 같은 기본값 auto: MSMF 먼저, 안 되면 DirectShow)")
+    p.add_argument("--mode", default="fast", choices=latency.MODES,
+                   help="전처리 방식: fast = 앱과 같음(흐림 검사를 320×180·10프레임마다, 개선 후), "
+                        "full = 원본 해상도 매 프레임 CLAHE·FFT(개선 전)")
     p.add_argument("--no-preview", action="store_true", help="카메라 미리보기 창을 띄우지 않음")
     p.add_argument("--wait-face", type=float, default=10.0,
                    help="카메라 입력일 때 얼굴이 잡힐 때까지 기다리는 최대 초 (0 이면 바로 측정)")
@@ -87,7 +90,8 @@ def run_latency(args, out: Path, md: list[str]):
                 dfs.append(latency.run_latency(
                     frames, lm, source=name, limit=args.frames,
                     wait_face=args.wait_face if lm is not None else 0.0,
-                    on_frame=_progress(args.frames, preview), blank_abort=60))
+                    on_frame=_progress(args.frames, preview), blank_abort=60,
+                    mode=args.mode, lighting=_app_lighting()))
             except latency.BlankCameraError as e:
                 print(f"[latency] 중단: {e}", flush=True)
                 raise SystemExit(1)
@@ -95,7 +99,8 @@ def run_latency(args, out: Path, md: list[str]):
                 if preview is not None:
                     preview.close()
         else:
-            dfs.append(latency.run_latency(frames, lm, source=name))
+            dfs.append(latency.run_latency(frames, lm, source=name, mode=args.mode,
+                                           lighting=_app_lighting()))
     if lm is not None:
         lm.close()
     import pandas as pd
@@ -106,6 +111,7 @@ def run_latency(args, out: Path, md: list[str]):
     report.plot_latency(df, summ, out)
     md += ["## 1. FPS 와 단계별 지연", "",
            f"입력: `{args.source}`, 프레임 {args.frames}장 (앞 5장 워밍업 제외). "
+           f"전처리 방식: {MODE_LABELS[args.mode]}. "
            f"랜드마크 단계: {'MediaPipe FaceLandmarker' if lm is not None else '생략(모델 없음)'}.", "",
            report.md_table(summ.rename(columns={"mean_ms": "mean", "median_ms": "median",
                                                 "p95_ms": "p95", "max_ms": "max"})), "",
@@ -117,6 +123,39 @@ def run_latency(args, out: Path, md: list[str]):
                f"{r.resolution} 조명 {r.l:.1f} ms · FFT 흐림 {r.f:.1f} ms"
                for r in _pre_breakdown(summ).itertuples()) + ".", "",
            "![](latency_stages.png)", "", "![](latency_timeline.png)", ""]
+    _write_compare(out)
+
+
+MODE_LABELS = {"full": "개선 전 (원본 해상도 매 프레임 CLAHE·FFT)",
+               "fast": "개선 후 (앱과 같음: FFT 흐림 검사를 320×180·10프레임마다, 조명 보정은 설정값)"}
+COMPARE_STAGES = ("preprocess", "pre_lighting", "pre_blur_fft", "landmark", "scoring", "total",
+                  "fps(처리)", "fps(실측)", "face_rate")
+
+
+def _write_compare(out: Path) -> Path | None:
+    """같은 입력의 개선 전(_full)·후(_fast) 결과가 둘 다 있으면 비교표 compare_<입력>.md 를 만든다."""
+    import pandas as pd
+    slug = out.name.rsplit("_", 1)[0]
+    full, fast = out.parent / f"{slug}_full", out.parent / f"{slug}_fast"
+    if not ((full / "latency_summary.csv").exists() and (fast / "latency_summary.csv").exists()):
+        return None
+    def load(folder):  # 해상도가 여럿이면(합성) 첫 해상도(1280x720)끼리 비교
+        d = pd.read_csv(folder / "latency_summary.csv", encoding="utf-8-sig")
+        return d[d.resolution == d.resolution.iloc[0]].set_index("stage")["mean_ms"]
+    a, b = load(full), load(fast)
+    rows = [{"stage": st, "개선 전": round(a[st], 2), "개선 후": round(b[st], 2),
+             "배율": (round(a[st] / b[st], 1) if b[st] and not st.startswith(("fps", "face"))
+                    else round(b[st] / a[st], 1) if a[st] and st.startswith("fps") else "")}
+            for st in COMPARE_STAGES if st in a and st in b]
+    table = pd.DataFrame(rows)
+    path = out.parent / f"compare_{slug}.md"
+    path.write_text("\n".join([
+        f"# 지연 개선 전후 비교 ({slug})", "",
+        f"* 개선 전: {MODE_LABELS['full']}", f"* 개선 후: {MODE_LABELS['fast']}", "",
+        "단계 값은 평균 ms, fps 는 초당 프레임. 배율은 시간은 '전/후', fps 는 '후/전'.", "",
+        report.md_table(table), ""]), encoding="utf-8")
+    print(f"[latency] 개선 전후 비교: {path}", flush=True)
+    return path
 
 
 def _face_note(summ) -> str:
@@ -260,13 +299,20 @@ def run_hysteresis(args, out: Path, md: list[str]):
            "![](hysteresis_flips.png)", "", "![](hysteresis_trace.png)", ""]
 
 
+def _app_lighting() -> str:
+    """앱 설정(configs/default.yaml)의 조명 보정 방법."""
+    import yaml
+    cfg = yaml.safe_load((ROOT / "configs" / "default.yaml").read_text(encoding="utf-8")) or {}
+    return (cfg.get("preprocess") or {}).get("method", "none")
+
+
 def result_dir(out: Path, name: str, args) -> Path:
-    """실험별 하위 폴더. 지연은 입력마다 따로 (camera:0 → latency/camera0)."""
+    """실험별 하위 폴더. 지연은 입력·방식마다 따로 (camera:0, fast → latency/camera0_fast)."""
     if name != "latency":
         return out / name
     src = args.source
     slug = src.replace(":", "") if src.startswith("camera:") or src == "synthetic" else Path(src).stem
-    return out / "latency" / slug
+    return out / "latency" / f"{slug}_{getattr(args, 'mode', 'fast')}"
 
 
 def _relink(lines: list[str], prefix: str) -> list[str]:
