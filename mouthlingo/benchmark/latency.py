@@ -2,7 +2,7 @@
 
 프레임 한 장의 처리를 세 단계로 나눠 time.perf_counter 로 잰다.
 
-    preprocess : 조명 보정(CLAHE) + FFT 흐림 점수 + 밝기 통계
+    preprocess : 조명 보정 + FFT 흐림 점수 + 밝기 통계
     landmark   : MediaPipe FaceLandmarker 추론 (모델이 없으면 건너뜀)
     scoring    : 입모양 특징 + 치아 노출 감지 + 소리 채점(score_sound)
 
@@ -10,6 +10,12 @@
 채점 지연은 항상 측정되게 한다 (face 열로 구분).
 FPS = 1000 / (세 단계 합 평균) 이며, 카메라 입력일 때는 읽기(capture) 시간을 뺀 처리 FPS 와
 읽기를 포함한 실측 FPS 를 모두 남긴다.
+
+전처리 방식 (mode)
+    full : 개선 전. 매 프레임 원본 해상도(1280×720)에 CLAHE 와 FFT 흐림 검사.
+    fast : 개선 후 = 앱(vision.pipeline)과 같은 방식. 조명 보정은 설정값(기본 none),
+           FFT 흐림 검사는 320×180 으로 줄인 흑백 영상에서 10 프레임마다, 밝기 통계도 줄인 영상에서.
+           흐림 임계값(blur_threshold 10)은 원래 320×180 기준이라 판정은 앱과 같다.
 """
 from __future__ import annotations
 
@@ -24,9 +30,11 @@ import pandas as pd
 from mouthlingo.vision import preprocess
 from mouthlingo.vision.analysis import compute_lip_features, detect_teeth
 from mouthlingo.vision.decision import MouthFeatures, load_targets, score_sound
+from mouthlingo.vision.pipeline import BLUR_EVERY, BLUR_SIZE
 
 from . import synth
 
+MODES = ("fast", "full")
 STAGES = ("preprocess", "landmark", "scoring")
 PRE_SUBSTAGES = ("pre_lighting", "pre_blur_fft", "pre_stats")  # preprocess 안의 세부 시간
 STAGE_LABELS = {"capture": "카메라 읽기", "preprocess": "전처리", "landmark": "랜드마크",
@@ -126,12 +134,47 @@ def to_mouth_features(lip, teeth_ratio: float) -> MouthFeatures:
 class LatencyProbe:
     """프레임 한 장을 단계별로 처리하며 시간을 잰다."""
 
-    def __init__(self, landmarker=None, target_id: str = "ko:a", clip_limit: float = 2.0):
+    def __init__(self, landmarker=None, target_id: str = "ko:a", clip_limit: float = 2.0,
+                 mode: str = "full", lighting: str = "none"):
+        if mode not in MODES:
+            raise ValueError(f"mode 는 {MODES} 중 하나: {mode}")
         self.landmarker = landmarker
         self.target = load_targets()[target_id]
         self.clip_limit = clip_limit
+        self.mode = mode
+        self.lighting = lighting  # fast 모드의 조명 보정 (앱 설정 preprocess.method)
         self._fallback = None
         self._ts = 0
+        self._count = 0
+        self._blur = 0.0
+
+    def _preprocess(self, frame: np.ndarray, row: dict) -> np.ndarray:
+        t0 = time.perf_counter()
+        if self.mode == "full":
+            corrected = preprocess.correct_lighting(frame, "clahe", clip_limit=self.clip_limit)
+            ta = time.perf_counter()
+            gray = preprocess.to_gray(corrected)
+            row["blur_score"] = preprocess.blur_score(gray)
+            tb = time.perf_counter()
+            preprocess.brightness_stats(gray)
+        else:
+            corrected = (frame.copy() if self.lighting == "none" else
+                         preprocess.correct_lighting(frame, self.lighting, clip_limit=self.clip_limit))
+            ta = time.perf_counter()
+            if self._count % BLUR_EVERY == 0:
+                small = cv2.resize(preprocess.to_gray(corrected), BLUR_SIZE, interpolation=cv2.INTER_AREA)
+                self._blur = preprocess.blur_score(small)
+            self._count += 1
+            row["blur_score"] = self._blur
+            tb = time.perf_counter()
+            preprocess.brightness_stats(cv2.resize(frame, BLUR_SIZE))
+        t1 = time.perf_counter()
+        row["preprocess"] = (t1 - t0) * 1000
+        # 전처리 세부 (preprocess 에 포함된 값)
+        row["pre_lighting"] = (ta - t0) * 1000
+        row["pre_blur_fft"] = (tb - ta) * 1000
+        row["pre_stats"] = (t1 - tb) * 1000
+        return corrected
 
     def _fallback_landmarks(self, w: int, h: int) -> np.ndarray:
         if self._fallback is None or self._fallback[0] != (w, h):
@@ -142,19 +185,8 @@ class LatencyProbe:
         row: dict = {}
         h, w = frame.shape[:2]
 
-        t0 = time.perf_counter()
-        corrected = preprocess.correct_lighting(frame, "clahe", clip_limit=self.clip_limit)
-        ta = time.perf_counter()
-        gray = preprocess.to_gray(corrected)
-        row["blur_score"] = preprocess.blur_score(gray)
-        tb = time.perf_counter()
-        preprocess.brightness_stats(gray)
+        corrected = self._preprocess(frame, row)
         t1 = time.perf_counter()
-        row["preprocess"] = (t1 - t0) * 1000
-        # 전처리 세부 (preprocess 에 포함된 값)
-        row["pre_lighting"] = (ta - t0) * 1000
-        row["pre_blur_fft"] = (tb - ta) * 1000
-        row["pre_stats"] = (t1 - tb) * 1000
 
         pts = None
         if self.landmarker is not None:
@@ -186,6 +218,8 @@ def run_latency(
     wait_face: float = 0.0,
     on_frame=None,
     blank_abort: int = 0,
+    mode: str = "full",
+    lighting: str = "none",
 ) -> pd.DataFrame:
     """frames: 프레임 iterator, 또는 (프레임, 읽기 ms) iterator (카메라).
 
@@ -195,8 +229,9 @@ def run_latency(
     on_frame(frame, row, info) -> bool: 미리보기용. False 를 돌려주면 멈춘다.
         이 함수가 쓴 시간은 실측 FPS(wall_ms)에서 뺀다.
     blank_abort: 처음부터 이만큼 연속으로 빈 화면이면 BlankCameraError.
+    mode: "full"(개선 전) | "fast"(앱과 같은 방식), lighting: fast 모드의 조명 보정.
     """
-    probe = LatencyProbe(landmarker)
+    probe = LatencyProbe(landmarker, mode=mode, lighting=lighting)
     rows = []
     t_prev = None
     started = wait_face <= 0

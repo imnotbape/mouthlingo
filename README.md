@@ -192,11 +192,13 @@ python scripts/update_targets.py results/video/lesson_summary.json
 
 ```powershell
 python scripts/run_benchmark.py                          # 전체 실험 (합성 데이터, 약 30초)
-python scripts/run_benchmark.py --only latency --source camera:0 --frames 300   # 웹캠으로 실제 FPS
+python scripts/run_benchmark.py --only latency --source camera:0 --frames 300   # 웹캠으로 실제 FPS (앱과 같은 방식)
+python scripts/run_benchmark.py --only latency --source camera:0 --frames 300 --mode full   # 개선 전 방식
 python scripts/run_benchmark.py --quick                  # 빠른 확인
 ```
 
-결과는 `results/benchmark/` 아래 실험별 폴더(`latency/<입력>/`, `lighting/`, `blur/`, `dtw/`, `hysteresis/`)에 CSV, PNG 그림, 보고서용 표가 담긴 `summary.md`로 저장됩니다. 같은 실험을 다시 돌리면 그 폴더만 바뀌고, 웹캠(`latency/camera0/`)과 합성 프레임(`latency/synthetic/`) 결과는 따로 남습니다. 전체를 돌리면 `results/benchmark/summary.md`에 모든 실험 요약이 모입니다 (git에는 올리지 않으니 보고서에 쓸 그림·표는 따로 옮겨 두세요).
+결과는 `results/benchmark/` 아래 실험별 폴더(`latency/<입력>_<방식>/`, `lighting/`, `blur/`, `dtw/`, `hysteresis/`)에 CSV, PNG 그림, 보고서용 표가 담긴 `summary.md`로 저장됩니다. 같은 실험을 다시 돌리면 그 폴더만 바뀌고, 웹캠(`latency/camera0_fast/`)과 합성 프레임(`latency/synthetic_fast/`) 결과는 따로 남습니다.
+지연 측정의 `--mode fast`(기본)는 앱과 같이 FFT 흐림 검사를 320×180으로 줄인 영상에서 10프레임마다 하고, `--mode full`은 개선 전처럼 원본 해상도에서 매 프레임 CLAHE와 FFT를 합니다. 흐림 임계값 10은 320×180 기준이라 판정은 앱과 같습니다. 같은 입력으로 두 방식을 모두 재면 `latency/compare_<입력>.md`에 개선 전후 비교표가 생깁니다. 전체를 돌리면 `results/benchmark/summary.md`에 모든 실험 요약이 모입니다 (git에는 올리지 않으니 보고서에 쓸 그림·표는 따로 옮겨 두세요).
 
 | 실험 | 내용 | 주요 파일 |
 |---|---|---|
