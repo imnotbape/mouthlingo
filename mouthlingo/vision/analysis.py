@@ -114,6 +114,29 @@ class FaceLandmarkerWrapper:
         self.close()
 
 
+NOSE_TIP = 1
+FACE_LEFT_EDGE = 234    # 화면 왼쪽 광대 끝
+FACE_RIGHT_EDGE = 454   # 화면 오른쪽 광대 끝
+MAX_YAW_OFFSET = 0.15   # 코끝이 얼굴 가운데에서 얼굴 폭의 15% 넘게 벗어나면 고개를 돌린 것으로 본다 (약 25~30도)
+
+
+def head_yaw_offset(landmarks: np.ndarray) -> float:
+    """고개 좌우 회전 정도: 코끝이 양 광대 끝의 가운데에서 얼마나 벗어났는지 (얼굴 폭 비율, 정면 ≈ 0).
+
+    고개를 옆으로 돌리면 입술 랜드마크가 볼 쪽으로 무너져서 입모양 특징을 믿을 수 없다.
+    """
+    p = np.asarray(landmarks, dtype=np.float32)
+    left, right, nose = p[FACE_LEFT_EDGE, 0], p[FACE_RIGHT_EDGE, 0], p[NOSE_TIP, 0]
+    span = abs(right - left)
+    if span < 1e-6:
+        return 1.0
+    return float(abs(nose - (left + right) / 2) / span)
+
+
+def is_frontal(landmarks: np.ndarray, max_offset: float = MAX_YAW_OFFSET) -> bool:
+    return head_yaw_offset(landmarks) <= max_offset
+
+
 # ---------------------------------------------------------------------------
 # 2. 입모양 특징
 # ---------------------------------------------------------------------------

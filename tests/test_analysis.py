@@ -14,6 +14,9 @@ def make_landmarks(open_px=20.0, width_px=100.0, inner_width_px=80.0,
     pts[:, 0], pts[:, 1] = cx, cy
     pts[A.EYE_LEFT_OUTER, :2] = (cx - iod * s / 2, cy - 120 * s)
     pts[A.EYE_RIGHT_OUTER, :2] = (cx + iod * s / 2, cy - 120 * s)
+    pts[A.FACE_LEFT_EDGE, :2] = (cx - iod * s * 0.8, cy - 60 * s)   # 정면 얼굴
+    pts[A.FACE_RIGHT_EDGE, :2] = (cx + iod * s * 0.8, cy - 60 * s)
+    pts[A.NOSE_TIP, :2] = (cx, cy - 60 * s)
     pts[A.MOUTH_LEFT, :2] = (cx - width_px * s / 2, cy)
     pts[A.MOUTH_RIGHT, :2] = (cx + width_px * s / 2, cy)
     pts[A.INNER_LEFT, :2] = (cx - inner_width_px * s / 2, cy)
@@ -157,3 +160,20 @@ def test_analyzer_with_fake_landmarker():
 
     none = A.LipAnalyzer(landmarker=FakeLandmarker(None))
     assert none.extract(frame, 0) is None
+
+
+def test_head_yaw_offset_flags_turned_face():
+    pts = make_landmarks()
+    assert A.head_yaw_offset(pts) == pytest.approx(0.0, abs=1e-6) and A.is_frontal(pts)
+    turned = pts.copy()
+    turned[A.NOSE_TIP, 0] += 0.3 * (turned[A.FACE_RIGHT_EDGE, 0] - turned[A.FACE_LEFT_EDGE, 0])
+    assert not A.is_frontal(turned)
+
+
+def test_pipeline_drops_turned_face():
+    from mouthlingo.vision.pipeline import Pipeline
+    pts = make_landmarks(open_px=40, inner_width_px=120)
+    pts[A.NOSE_TIP, 0] = pts[A.FACE_RIGHT_EDGE, 0]  # 옆얼굴
+    p = Pipeline({}, analyzer=A.LipAnalyzer(landmarker=FakeLandmarker(pts)))
+    res = p.process(_mouth_frame(pts, teeth_rows=15), timestamp_ms=0)
+    assert res.face_turned and res.lip is None and res.mouth is None
