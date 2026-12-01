@@ -13,11 +13,11 @@ MediaPipe 입술 랜드마크로 특징을 뽑고, 채점과 DTW 비교는 직�
 main.py                 실행 진입점 (PySide6 앱, --cv 는 OpenCV 창)
 configs/default.yaml    임계값, 카메라 번호, 레벨
 mouthlingo/
-  vision/               input → preprocess → analysis → decision → output, pipeline.py가 연결
+  vision/               input → preprocess → analysis → decision → output, pipeline.py가 연결 (face_id.py: 얼굴 로그인)
   learning/             언어별 소리·레벨·레슨
   services/             gemini.py, tts.py, mic.py
   storage/              SQLite
-  ui/                   PySide6 화면 (프로필, 레슨, 리포트, 설정)
+  ui/                   PySide6 화면 (프로필·얼굴 로그인, 레슨, 리포트, 설정)
 models/                 face_landmarker.task
 data/ scripts/ notebooks/ tests/ cache/ results/
 ```
@@ -90,6 +90,22 @@ OpenCV 창에서 트랙바로 보려면 `python main.py --cv --dev` (`s` 저장,
 
 레슨 버튼: `레슨 시작` · `그만하기` · `무표정 다시 보정` · `🔊 다시 듣기` · `바로 시작`(듣기 건너뛰기) · `다시 하기` · `다음 ▶`
 
+## 얼굴 등록 · 얼굴 로그인 (LBPH)
+
+수업 예제 `opencv_camera_lab/05_face_recognition` (05a 촬영 → 05b 학습 → 05c 인식)을 앱에 넣었습니다 (`mouthlingo/vision/face_id.py`).
+
+1. **프로필** 화면에서 새 프로필을 만들면 동의를 묻고 얼굴을 찍습니다 (`현재 프로필 얼굴 등록`으로 나중에 해도 됨).
+   정면 얼굴을 MediaPipe 얼굴 랜드마크 외곽 상자로 잘라 흑백·히스토그램 평활화·200×200 으로 맞춘 뒤 30장 저장합니다. 고개를 많이 돌린 프레임은 뺍니다.
+2. 저장한 모든 프로필 사진으로 `cv2.face.LBPHFaceRecognizer` (radius 1, neighbors 8, grid 8×8) 를 다시 학습합니다. 라벨은 프로필 id 입니다.
+3. 다음에 앱을 켜면 프로필 화면에서 얼굴부터 확인합니다. 프레임마다 예측해서 최근 12번 중 8번 이상 같은 프로필이고 LBPH 거리가 임계값(75) 이하이면 그 프로필로 로그인하고 레슨 화면으로 갑니다.
+   8초 안에 정해지지 않거나(모르는 얼굴, 얼굴 없음) `그만하고 이름으로 고르기`를 누르면 목록에서 이름으로 고릅니다.
+
+값은 `configs/default.yaml` 의 `face` 항목(`threshold`, `samples`, `login_timeout`)에서 바꿉니다. 설정에서 얼굴 로그인을 끌 수 있습니다.
+
+**개인정보**: 얼굴 사진(`cache/faces/<프로필 id>/`)과 모델(`cache/faces/lbph.yml`)은 이 PC에만 저장되고 git에도 올라가지 않습니다. Gemini 에는 얼굴 사진을 보내지 않습니다 (코칭은 점수·틀린 곳 텍스트, 음성 평가는 녹음 소리만). **설정 › 개인정보**에서 현재 프로필의 얼굴 데이터와 입모양 등록값을 각각 지울 수 있습니다.
+
+**한계와 윤리**: LBPH 는 질감 히스토그램만 비교하므로 사진이나 화면 속 얼굴, 닮은 가족에게 속을 수 있고(생체 감지 없음), 조명·안경·각도가 바뀌면 못 알아볼 수 있습니다. 그래서 보안 로그인이 아니라 프로필을 빨리 고르는 편의 기능으로만 쓰고, 못 알아보면 언제나 이름으로 고를 수 있게 했습니다. 얼굴은 민감한 생체정보라 동의를 받은 뒤에만 찍고, 지울 수 있게 했습니다.
+
 ## 오류 해결
 
 | 증상 | 원인과 해결 |
@@ -99,6 +115,7 @@ OpenCV 창에서 트랙바로 보려면 `python main.py --cv --dev` (`s` 저장,
 | 카메라 차단 그림만 나오고 FPS가 2 이하 | 개인 정보 설정이나 차단 스위치로 막힌 상태입니다. 위와 같이 확인하세요. |
 | 앱이 아무 창 없이 꺼짐 (종료 코드 `0xC0000409` 등) | 네이티브 라이브러리(MediaPipe, Qt) 크래시입니다. `results/crash.log`에 마지막 파이썬 위치가 남으니 확인하세요. `opencv-python`이 `opencv-contrib-python`과 같이 깔려 있으면 `pip uninstall opencv-python` 후 다시 설치하세요. |
 | "입술 분석 모델을 불러오지 못했어요" / 화면에 NO MODEL | `models/face_landmarker.task`가 없습니다. 위 설치 항목의 명령으로 받으세요. |
+| 얼굴 로그인이 다른 사람으로 됨 / 늘 못 알아봄 | 등록할 때와 조명이 많이 다르면 `현재 프로필 얼굴 다시 등록`을 하세요. 다른 사람으로 잘못 고르면 `face.threshold` 를 낮추고(예: 60), 늘 못 알아보면 높이세요(예: 90). |
 | 화면에 NO FACE | 얼굴이 정면으로 보이게 앉고, 너무 어두우면 조명을 켜세요. |
 | 화면에 BLUR | 초점이 안 맞거나 움직임이 큽니다. 잠시 멈추거나, 개발 모드에서 흐림 기준을 낮춰 보세요. |
 | 코칭이 늘 같은 문장, 음성이 기계음 | `.env`가 없거나 `GEMINI_API_KEY`가 비어 있어 오프라인 모드로 동작 중입니다. `copy .env.example .env` 후 키를 넣으세요. 설정 화면의 "Gemini 상태"로 확인할 수 있습니다. |

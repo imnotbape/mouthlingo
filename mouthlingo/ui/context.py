@@ -11,6 +11,7 @@ from mouthlingo import storage
 from mouthlingo.vision import tuning
 from mouthlingo.learning.personal import personal_targets
 from mouthlingo.vision.decision import load_targets
+from mouthlingo.vision.face_id import DEFAULT_THRESHOLD, FaceStore
 
 log = logging.getLogger(__name__)
 
@@ -18,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = ROOT / "configs" / "default.yaml"
 DB_PATH = ROOT / "data" / "mouthlingo.db"
 SETTINGS_PATH = ROOT / "cache" / "app_settings.json"
+FACES_DIR = ROOT / "cache" / "faces"   # 얼굴 사진·LBPH 모델 (이 PC 에만, git 에 안 올라감)
 
 DEFAULT_SETTINGS = {
     "user": None,
@@ -26,6 +28,7 @@ DEFAULT_SETTINGS = {
     "use_tts": True,
     "use_gemini": True,
     "show_landmarks": True,
+    "face_login": True,    # 얼굴이 등록된 프로필이 있으면 시작할 때 얼굴로 프로필 고르기
     "neutral_width": {},   # 사용자 이름 → 무표정 입 폭 (숫자만)
     "mouth_shapes": {},    # 사용자 이름 → 내 입모양 등록값 {"a": {"mean": [...], "std": [...]}, ...}
 }
@@ -58,7 +61,7 @@ def load_config(path: Path = CONFIG_PATH) -> dict:
 
 class AppContext:
     def __init__(self, config: dict | None = None, db_path=DB_PATH,
-                 settings_path: Path | None = SETTINGS_PATH):
+                 settings_path: Path | None = SETTINGS_PATH, faces_dir: Path | None = None):
         self.config = config or load_config()
         self.conn = storage.connect(db_path)
         self.base_targets = load_targets()
@@ -70,6 +73,10 @@ class AppContext:
         self._load_settings()
         self.user = self._initial_user()
         self.refresh_targets()
+        if faces_dir is None:
+            faces_dir = settings_path.parent / "faces" if settings_path else FACES_DIR
+        face_cfg = self.config.get("face", {}) or {}
+        self.faces = FaceStore(faces_dir, float(face_cfg.get("threshold", DEFAULT_THRESHOLD)))
         self.pipeline = None  # MainWindow 가 만든다
         self.lesson_params = LessonParams(self.config.get("lesson"))
 
@@ -127,6 +134,18 @@ class AppContext:
     def refresh_targets(self) -> None:
         """현재 프로필의 등록 입모양을 기본 목표값에 덮어쓴다."""
         self.targets = personal_targets(self.base_targets, self.mouth_shapes())
+
+    def clear_mouth_data(self) -> None:
+        """현재 프로필의 내 입모양 등록값과 무표정 입 폭을 지운다 (기본 입모양으로 채점)."""
+        self.settings.setdefault("neutral_width", {}).pop(self.user.name, None)
+        self.set_mouth_shapes(None)
+
+    # ---------------- 얼굴 등록 · 로그인
+    def face_count(self, user_id: int | None = None) -> int:
+        return self.faces.count(self.user.id if user_id is None else user_id)
+
+    def face_login_ready(self) -> bool:
+        return bool(self.settings.get("face_login", True)) and self.faces.ready
 
     def neutral_width(self) -> float | None:
         return self.settings["neutral_width"].get(self.user.name)
