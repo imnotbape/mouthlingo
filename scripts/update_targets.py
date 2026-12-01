@@ -1,11 +1,11 @@
 """레슨 영상 요약(extract_video_features.py 결과)으로 data/targets.json 수정안을 만든다.
 
 사용 예
-    python scripts/update_targets.py results/lesson01_summary.json
-    python scripts/update_targets.py results/a_summary.json results/b_summary.json --prior-frames 60
+    python scripts/update_targets.py results/video/lesson01_summary.json
+    python scripts/update_targets.py results/video/a_summary.json results/video/b_summary.json --prior-frames 60
 
 원본 data/targets.json 은 절대 덮어쓰지 않는다. 수정안은 새 파일
-(기본 results/targets_proposed.json)에 쓰고 원본과의 diff 를 화면에 보여 준다.
+(기본 results/video/targets_proposed.json)에 쓰고 원본과의 diff 를 화면에 보여 준다.
 확인한 뒤 마음에 들면 직접 data/targets.json 에 옮긴다.
 
 계산 방법 (소리 · 특징 차원마다)
@@ -32,7 +32,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 FEATURES = ("opening", "width", "roundness", "teeth")
 DEFAULT_TARGETS = ROOT / "data" / "targets.json"
-DEFAULT_OUT = ROOT / "results" / "targets_proposed.json"
+DEFAULT_OUT = ROOT / "results" / "video" / "targets_proposed.json"
 
 
 def load_summaries(paths: list[str | Path]) -> dict[str, dict]:

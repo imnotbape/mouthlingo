@@ -337,7 +337,7 @@ class ReportPage(QWidget):
 
     def export(self):
         lang = self.lang_box.currentData()
-        path = ROOT / "results" / f"attempts_{self.ctx.user.id}.csv"
+        path = ROOT / "results" / "exports" / f"attempts_{self.ctx.user.id}.csv"
         storage.export_csv(self.ctx.conn, path, self.ctx.user.id, lang)
         storage.export_csv(self.ctx.conn, path.with_name(f"summary_{self.ctx.user.id}.csv"),
                            self.ctx.user.id, lang, summary=True)

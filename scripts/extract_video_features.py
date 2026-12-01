@@ -20,7 +20,7 @@
     3. analysis.LipAnalyzer.extract : MediaPipe 랜드마크 → LipFeatures (+치아 노출)
     4. decision 규약 특징으로 변환  : [opening, width, roundness, teeth]
 
-결과 (results/ 아래, git 에 올리지 않음)
+결과 (results/video/ 아래, git 에 올리지 않음)
     <name>_frames.csv   : 프레임별 숫자 특징
     <name>_summary.csv  : 소리별 프레임 수 · 평균 · 표준편차
     <name>_summary.json : 같은 내용 (update_targets.py 입력)
@@ -296,7 +296,7 @@ def write_summary(summary: dict, meta: dict, csv_path: Path, json_path: Path) ->
 def run(
     video: str | Path,
     annotation: str | Path,
-    out_dir: str | Path = ROOT / "results",
+    out_dir: str | Path = ROOT / "results" / "video",
     name: str | None = None,
     analyzer=None,
     model_path: str = A.DEFAULT_MODEL_PATH,
@@ -345,7 +345,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="레슨 영상에서 소리별 입모양 특징 추출")
     ap.add_argument("video", help="정면 발음 레슨 영상 파일")
     ap.add_argument("annotation", help="구간 주석 CSV/JSON (start,end,language,sound)")
-    ap.add_argument("--out-dir", default=str(ROOT / "results"))
+    ap.add_argument("--out-dir", default=str(ROOT / "results" / "video"))
     ap.add_argument("--name", help="결과 파일 이름 앞부분 (기본: 영상 파일 이름)")
     ap.add_argument("--model", default=str(ROOT / A.DEFAULT_MODEL_PATH))
     ap.add_argument("--lighting", choices=["clahe", "global", "none"], default="clahe")
