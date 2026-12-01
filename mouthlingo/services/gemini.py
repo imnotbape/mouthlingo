@@ -24,7 +24,7 @@ DEFAULT_TEXT_MODEL = "gemini-flash-latest"
 
 LANG_NAMES = {"ko": "한국어", "ja": "일본어", "en": "영어(General American)"}
 
-# configs/default.yaml 의 levels 와 같은 순서
+# generate_lesson 전용 난이도 구분 (앱 레벨 1~3 과 다름. 앱 레슨은 learning.items 문항을 쓴다)
 LEVEL_KINDS = {1: "기초 모음", 2: "자음 입모양", 3: "단어", 4: "짧은 문장"}
 
 PASS_SCORE = 70
