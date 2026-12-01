@@ -185,6 +185,7 @@ class ReportPage(QWidget):
 class SettingsPage(QWidget):
     camera_restart = Signal(int)
     recalibrate = Signal()
+    register_shapes = Signal()
     dev_mode = Signal(bool)
 
     def __init__(self, ctx):
@@ -235,6 +236,13 @@ class SettingsPage(QWidget):
         row2.addWidget(self.neutral)
         row2.addWidget(calib_btn)
         f.addRow("무표정 입 폭", row2)
+        self.shapes = QLabel("")
+        shapes_btn = QPushButton("내 입모양 다시 등록")
+        shapes_btn.clicked.connect(self.register_shapes.emit)
+        row3 = QHBoxLayout()
+        row3.addWidget(self.shapes)
+        row3.addWidget(shapes_btn)
+        f.addRow("내 입모양", row3)
         self.dev = QCheckBox("개발 모드 (임계값·CLAHE 슬라이더 창, F12)")
         self.dev.toggled.connect(self.dev_mode.emit)
         f.addRow(self.dev)
@@ -270,6 +278,9 @@ class SettingsPage(QWidget):
                 box.blockSignals(False)
         v = self.ctx.neutral_width()
         self.neutral.setText(f"{v:.3f}" if v else "보정 전 (레슨 시작 때 잽니다)")
+        n = len(self.ctx.mouth_shapes())
+        self.shapes.setText(f"{n}개 등록됨 (내 얼굴 기준으로 채점)" if n
+                            else "등록 전 (첫 레슨 때 등록, 기본 입모양으로 채점)")
         if gemini.is_available():
             self.gemini_status.setText("✅ GEMINI_API_KEY 확인됨")
         else:

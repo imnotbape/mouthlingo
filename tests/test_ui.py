@@ -32,17 +32,26 @@ def test_main_window_runs_lesson(app, tmp_path, monkeypatch):
     win = MainWindow(ctx, start_camera=False, pipeline=pipe)
     assert win.nav.count() == 4
 
+    from mouthlingo.learning import personal
+    monkeypatch.setattr(personal, "MIN_FRAMES", 1)
     page = win.lesson
-    page.start_lesson()
-    page.runner.calibration.seconds = 0.0
-    page.runner.calibration.min_samples = 1
+    page.start_lesson()  # 이 프로필은 입모양 등록 전 → 등록부터
+    assert page.reg is not None and page.runner is None
+    page.reg.ready_seconds = page.reg.record_seconds = 0.0
     frame = _mouth_frame(pts, teeth_rows=15)
     img = QImage(8, 8, QImage.Format.Format_RGB888)
-    for k in range(5):
-        res = pipe.process(frame, timestamp_ms=k * 33)
-        page.on_frame(img, res, 30.0)
-    assert ctx.neutral_width() is not None
-    assert page.runner.current is not None
+    k = 0
+    while page.reg is not None and k < 50:
+        page.on_frame(img, pipe.process(frame, timestamp_ms=k * 33), 30.0)
+        k += 1
+    assert page.reg is None and len(ctx.mouth_shapes()) == len(personal.SHAPES)
+    assert ctx.targets["ko:a"].mean.tolist() == ctx.mouth_shapes()["a"]["mean"]
+    assert ctx.neutral_width() is not None  # 다문 입 단계에서 무표정 입 폭도 잼
+    assert page.runner is not None and page.runner.current is not None  # 등록 끝나면 바로 레슨
+    page.stop_lesson()
+    page.start_registration()
+    page.stop_lesson()  # 건너뛰기 → 기존 등록값 유지
+    assert page.reg is None and ctx.has_mouth_shapes()
 
     win.report.refresh()
     win.settings_page.refresh()
@@ -61,6 +70,7 @@ def test_dev_panel_sliders_change_pipeline_and_lesson(app, tmp_path, monkeypatch
     ctx = AppContext(load_config(), db_path=":memory:", settings_path=tmp_path / "s.json")
     pts = make_landmarks(open_px=5, inner_width_px=120)
     pipe = Pipeline(ctx.config, analyzer=LipAnalyzer(landmarker=FakeLandmarker(pts)))
+    ctx.set_mouth_shapes({"a": {"mean": [0.3, 1.0, 0.3, 0.1], "std": [0.02] * 4}})
     win = MainWindow(ctx, start_camera=False, pipeline=pipe, dev=True)
     panel = win.dev_panel
     assert not win.dev_dock.isHidden()

@@ -9,6 +9,7 @@ import yaml
 
 from mouthlingo import storage
 from mouthlingo.vision import tuning
+from mouthlingo.learning.personal import personal_targets
 from mouthlingo.vision.decision import load_targets
 
 log = logging.getLogger(__name__)
@@ -26,6 +27,7 @@ DEFAULT_SETTINGS = {
     "use_gemini": True,
     "show_landmarks": True,
     "neutral_width": {},   # 사용자 이름 → 무표정 입 폭 (숫자만)
+    "mouth_shapes": {},    # 사용자 이름 → 내 입모양 등록값 {"a": {"mean": [...], "std": [...]}, ...}
 }
 
 
@@ -59,12 +61,15 @@ class AppContext:
                  settings_path: Path | None = SETTINGS_PATH):
         self.config = config or load_config()
         self.conn = storage.connect(db_path)
-        self.targets = load_targets()
+        self.base_targets = load_targets()
+        self.targets = self.base_targets
         self.settings_path = settings_path
         self.settings = dict(DEFAULT_SETTINGS)
         self.settings["neutral_width"] = {}
+        self.settings["mouth_shapes"] = {}
         self._load_settings()
         self.user = self._initial_user()
+        self.refresh_targets()
         self.pipeline = None  # MainWindow 가 만든다
         self.lesson_params = LessonParams(self.config.get("lesson"))
 
@@ -101,6 +106,27 @@ class AppContext:
         self.user = user
         self.settings["user"] = user.name
         self.save_settings()
+        self.refresh_targets()
+
+    # ---------------- 내 입모양 등록 (프로필마다)
+    def mouth_shapes(self) -> dict:
+        return self.settings.setdefault("mouth_shapes", {}).get(self.user.name) or {}
+
+    def has_mouth_shapes(self) -> bool:
+        return bool(self.mouth_shapes())
+
+    def set_mouth_shapes(self, shapes: dict | None) -> None:
+        store = self.settings.setdefault("mouth_shapes", {})
+        if shapes:
+            store[self.user.name] = shapes
+        else:
+            store.pop(self.user.name, None)
+        self.save_settings()
+        self.refresh_targets()
+
+    def refresh_targets(self) -> None:
+        """현재 프로필의 등록 입모양을 기본 목표값에 덮어쓴다."""
+        self.targets = personal_targets(self.base_targets, self.mouth_shapes())
 
     def neutral_width(self) -> float | None:
         return self.settings["neutral_width"].get(self.user.name)
