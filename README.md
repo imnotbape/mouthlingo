@@ -163,7 +163,7 @@ python scripts/fetch_tatoeba.py    # Tatoeba 문장 → data/sentences.json (+ �
 ## 테스트
 
 ```powershell
-pip install -r requirements-dev.txt   # requirements.txt + pytest
+pip install -r requirements.txt   # pytest 포함
 pytest
 ```
 
