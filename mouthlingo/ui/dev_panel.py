@@ -20,7 +20,7 @@ DEV_PARAMS_PATH = ROOT / "results" / "dev_params.yaml"
 
 
 class RhythmPlot(QWidget):
-    """리듬 대역(0.5~8 Hz) 크기 스펙트럼: 기준(회색)과 내 입 벌림(파랑)."""
+    """리듬 대역(0.2~8 Hz) 크기 스펙트럼: 기준(회색)과 내 입 벌림(파랑)."""
 
     def __init__(self):
         super().__init__()

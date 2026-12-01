@@ -1,16 +1,16 @@
 """분석(analysis) 특징 → 판정(decision) 특징 변환과 무표정 기준 보정.
 
-analysis.LipFeatures 는 거리를 눈 사이 거리(IOD)로 나눈 값이고,
+analysis.LipFeatures 는 거리를 IOD(눈 바깥 꼬리 사이 거리)로 나눈 값이고,
 decision.MouthFeatures 는 [opening, width, roundness, teeth] 규약을 쓴다.
 
 변환 규칙
     opening   = 안쪽 입술 세로 간격 / 입 폭          (LipFeatures.opening / LipFeatures.width)
     width     = 현재 입 폭 / 무표정 입 폭            (둘 다 IOD 정규화 값이라 거리와 무관)
-    roundness = 입 안쪽 세로 / 안쪽 가로 (0~1로 자름) (이·으 ≈ 0.1, 아 ≈ 0.7, 오·우 ≈ 0.9)
+    roundness = 입 안쪽 세로 / 안쪽 가로 (0~1로 자름) (이·으 ≈ 0.2, 아 ≈ 0.65, 오·우 ≈ 0.9)
     teeth     = max(치아 노출 비율 / TEETH_FULL, 윗니-아랫입술 근접도)  (0~1)
 
-무표정 입 폭은 레슨 시작 때 NeutralCalibration 으로 1~2초 동안 모은 값의 중앙값을 쓴다.
-보정 전에는 DEFAULT_NEUTRAL_WIDTH(성인 평균 입 폭 / 눈 바깥 꼬리 거리)를 쓴다.
+무표정 입 폭은 '내 입모양 등록' 첫 단계(다문 입)나 레슨 시작 때 NeutralCalibration(1.5초)으로
+잰 값의 중앙값을 쓴다. 재기 전에는 DEFAULT_NEUTRAL_WIDTH(평균적인 얼굴 값)를 쓴다.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import numpy as np
 from mouthlingo.vision.analysis import LipFeatures
 from mouthlingo.vision.decision import MouthFeatures
 
-DEFAULT_NEUTRAL_WIDTH = 0.58  # 입 폭 / 눈 바깥 꼬리 사이 거리 (MediaPipe 기준 얼굴 근사)
+DEFAULT_NEUTRAL_WIDTH = 0.58  # 입 폭 / IOD (평균적인 얼굴 근사값)
 TEETH_FULL = 0.5              # 입 안쪽의 절반이 치아면 치아 노출 1.0 으로 본다
 
 

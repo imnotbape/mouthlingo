@@ -30,7 +30,7 @@ UPPER_LIP_INNER = 13     # 윗입술 안쪽 중앙
 LOWER_LIP_INNER = 14     # 아랫입술 안쪽 중앙
 INNER_LEFT = 78          # 안쪽 입꼬리
 INNER_RIGHT = 308
-EYE_LEFT_OUTER = 33      # 눈 바깥 꼬리 (눈 사이 거리 = 얼굴 크기 기준)
+EYE_LEFT_OUTER = 33      # 눈 바깥 꼬리. 두 점 사이 거리(IOD)를 얼굴 크기 기준으로 쓴다
 EYE_RIGHT_OUTER = 263
 
 # 입 안쪽 윤곽(입술 안쪽 경계) — 치아 노출 ROI 다각형
@@ -88,10 +88,11 @@ class FaceLandmarkerWrapper:
 
     def detect(self, frame_bgr: np.ndarray, timestamp_ms: int) -> np.ndarray | None:
         """BGR 프레임에서 첫 번째 얼굴의 랜드마크(픽셀 좌표)를 반환."""
-        # VIDEO 모드는 타임스탬프가 단조 증가해야 함
+        # VIDEO 모드는 이전 프레임 결과로 추적하므로 타임스탬프가 계속 커져야 한다
         timestamp_ms = max(int(timestamp_ms), self._last_ts + 1)
         self._last_ts = timestamp_ms
 
+        # OpenCV 는 BGR, MediaPipe 는 RGB 순서라 바꿔서 넣는다
         rgb = np.ascontiguousarray(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB))
         image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=rgb)
         result = self._landmarker.detect_for_video(image, timestamp_ms)
@@ -142,18 +143,18 @@ def is_frontal(landmarks: np.ndarray, max_offset: float = MAX_YAW_OFFSET) -> boo
 # ---------------------------------------------------------------------------
 @dataclass
 class LipFeatures:
-    """한 프레임의 입모양 특징. 거리 값은 모두 눈 사이 거리(IOD)로 나눈 값.
+    """한 프레임의 입모양 특징. 거리 값은 모두 IOD(눈 바깥 꼬리 사이 거리)로 나눈 값.
 
     opening       : 입 벌림 (윗입술 안쪽 ↔ 아랫입술 안쪽 세로 거리)
     width         : 입 폭 (바깥 입꼬리 사이 거리)
-    roundness     : 둥글기 = 입 안쪽 벌림 / 안쪽 폭 (오·우 처럼 둥글면 커짐)
+    roundness     : 둥글기 = 입 안쪽 세로 / 안쪽 가로 (오·우 처럼 둥글면 커짐)
     outer_opening : 바깥 입술 세로 거리 (입술 두께 포함)
     lip_gap       : 윗입술 안쪽 ↔ 아랫입술 안쪽 간격 (opening 과 같은 값, 근접도 계산용)
     lower_lip_thickness : 아랫입술 두께 (안쪽 ↔ 바깥 중앙)
     upper_lip_thickness : 윗입술 두께
     teeth_lip_proximity : 윗니-아랫입술 근접도 근사 (0~1, 클수록 f/v 입모양에 가까움)
     teeth_ratio   : 입 안쪽 ROI 중 치아로 판정된 비율 (detect_teeth 결과, 없으면 0)
-    face_size     : 정규화 기준 눈 사이 거리 (픽셀)
+    face_size     : 정규화 기준 IOD (픽셀)
     """
 
     opening: float
@@ -193,8 +194,8 @@ def compute_lip_features(
 ) -> LipFeatures:
     """랜드마크 (N≥468, 2 또는 3) 픽셀 좌표 → LipFeatures.
 
-    눈 사이 거리(IOD)로 나눠 카메라와의 거리·해상도에 영향받지 않게 한다.
-    거리는 2D 유클리드 거리라서 고개 기울기(roll)에도 크게 변하지 않는다.
+    IOD(눈 바깥 꼬리 사이 거리)로 나눠서 카메라와 멀든 가깝든 같은 값이 나오게 한다.
+    거리는 2D 유클리드 거리라서 고개를 옆으로 갸웃해도(roll) 크게 변하지 않는다.
 
     teeth_lip_proximity (윗니-아랫입술 근접도 근사)
         치아 랜드마크가 없으므로 다음 두 단서를 곱해 근사한다.
@@ -283,11 +284,13 @@ def detect_teeth(
 ) -> TeethResult:
     """입 안쪽 ROI에서 밝고 채도가 낮은 픽셀(치아)을 찾아 노출 비율을 계산.
 
+    치아는 희고(밝고 채도 낮음) 입술·혀는 붉고 어둡다는 색 차이를 이용한다.
+
     처리 순서
         ① 입 안쪽 랜드마크 다각형으로 마스크 → bounding box 로 ROI 자르기
         ② HSV 변환. 치아 = 밝기(V) 높고 채도(S) 낮음 (입술·혀·구강은 붉고 어두움)
         ③ v_thresh 가 None 이면 입 안 V 값에 Otsu 이진화로 자동 임계값
-        ④ 열림(open) 연산으로 잡음 제거 → 닫힘(close) 으로 치아 사이 틈 메우기
+        ④ 열림(open: 침식→팽창)으로 작은 점 잡음 제거 → 닫힘(close: 팽창→침식)으로 치아 사이 틈 메우기
         ⑤ 치아 픽셀 수 / 입 안쪽 픽셀 수
     """
     h, w = frame_bgr.shape[:2]

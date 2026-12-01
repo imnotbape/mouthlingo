@@ -1,4 +1,4 @@
-"""레슨 진행기: 무표정 보정 → 문항 제시 → 시도(실시간 판정 또는 녹화 후 DTW) → 결과.
+"""레슨 진행기: 무표정 보정 → 문항 제시(예시 음성이 끝난 뒤 시작) → 시도 → 결과.
 
 UI(Qt)와 분리된 순수 파이썬 상태 기계라서 합성 특징으로 테스트할 수 있다.
 UI는 프레임마다 feed() 를 부르고, phase 와 반환된 이벤트를 보고 화면을 바꾼다.
@@ -129,6 +129,8 @@ class LessonRunner:
     시간 인자(now)는 초 단위 실수(time.perf_counter 등)를 바깥에서 넣는다.
     """
 
+    # 아래 기본값은 테스트용. 앱은 configs/default.yaml 의 lesson 값을 넘긴다
+    # (진입 70 / 이탈 60, 유지 0.2초, 소리 최대 10초, 음절당 3초)
     def __init__(self, items: list[Item], targets: dict[str, SoundTarget],
                  review: ReviewQueue | None = None, neutral_width: float | None = None,
                  calib_seconds: float = 1.5, prompt_seconds: float = 1.5,
@@ -213,7 +215,7 @@ class LessonRunner:
 
     def attempt_duration(self) -> float:
         if self.is_word:
-            return self.viseme_seconds * len(self.sounds) + 0.8
+            return self.viseme_seconds * len(self.sounds) + 0.8  # 앞뒤 준비 0.4초씩
         return self.sound_timeout
 
     def hold_frames_now(self) -> int:
@@ -235,7 +237,7 @@ class LessonRunner:
         """지금 따라 해야 할 viseme 위치. 단어는 시간에 따라 넘어간다."""
         if not (self.is_word and self.phase == Phase.ATTEMPT) or not self.sounds:
             return 0
-        k = int((now - self._t0 - 0.4) / self.viseme_seconds)
+        k = int((now - self._t0 - 0.4) / self.viseme_seconds)  # 앞 0.4초는 준비 (rhythm.LEAD_SECONDS)
         return int(np.clip(k, 0, len(self.sounds) - 1))
 
     def current_target(self, now: float) -> np.ndarray | None:
@@ -319,6 +321,7 @@ class LessonRunner:
 
         이벤트: "calibrated", "attempt", "result"
         """
+        # 프레임 간격을 EMA 로 재서 hold_seconds 를 프레임 수로 바꿀 때 쓴다
         if self._last_now is not None and 0 < now - self._last_now < 1.0:
             self._frame_dt = 0.9 * self._frame_dt + 0.1 * (now - self._last_now)
         self._last_now = now
@@ -358,7 +361,7 @@ class LessonRunner:
         self.hold_progress = state.progress
         if state.state == "holding" or state.state == "passed":
             self._best = max(self._best, state.score)
-        else:
+        else:  # 유지하지 못한 순간 점수는 통과선(70) 아래로 둔다
             self._best = max(self._best, min(state.score, 69.0))
         if state.state == "passed":
             self._finish_sound(passed=True, raw=state.raw)
@@ -383,7 +386,7 @@ class LessonRunner:
         self.phase = Phase.RESULT
 
     def _finish_sound(self, passed: bool, raw) -> None:
-        score = max(self._best, 70.0) if passed else self._best
+        score = max(self._best, 70.0) if passed else self._best  # 통과하면 최소 70점
         wrong = None
         if not passed and np.all(np.isfinite(raw.z)):
             wrong = FEATURE_LABELS[raw.worst_feature]

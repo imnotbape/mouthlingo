@@ -55,7 +55,7 @@ class Pipeline:
     def __init__(self, config: dict | None = None, analyzer=None, lazy: bool = False):
         cfg = config or {}
         pre = cfg.get("preprocess", {})
-        self.lighting = pre.get("method", "none")        # none | clahe | global
+        self.lighting = pre.get("method", "none")        # none | clahe | global (밝은 방은 none 이 빠름)
         self.clahe_clip = float(pre.get("clahe_clip", preprocess.DEFAULT_CLAHE_CLIP))
         self.clahe_tile = int(pre.get("clahe_tile", preprocess.DEFAULT_CLAHE_TILE[0]))
         self.gamma = float(pre.get("gamma", 1.0))         # 1.0 이면 감마 보정 안 함
@@ -116,7 +116,7 @@ class Pipeline:
         if self._count % BLUR_EVERY == 0:
             self._blurry, self._blur_score = self.check_blur(pre)
         self._count += 1
-        brightness = preprocess.brightness_stats(cv2.resize(frame, BLUR_SIZE))["mean"]
+        brightness = preprocess.brightness_stats(cv2.resize(frame, BLUR_SIZE))["mean"]  # 보정 전 원본 밝기
 
         # 3단계 분석 → 판정용 특징
         lip = mouth = landmarks = None

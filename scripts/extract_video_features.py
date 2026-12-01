@@ -138,12 +138,14 @@ def outer_lip_circularity(landmarks: np.ndarray) -> float:
 
 
 def to_target_features(raw: dict, circularity: float, neutral_width: float) -> dict:
-    """LipFeatures(눈 사이 거리 정규화) → decision.py 규약 [opening, width, roundness, teeth].
+    """LipFeatures(IOD 정규화) → decision.py 규약 [opening, width, roundness, teeth].
 
     opening   : 안쪽 입술 세로 간격 / 입 폭
     width     : 입 폭 / 무표정 기준 입 폭
     roundness : 바깥 입술 윤곽 원형도 4πA/P²
     teeth     : max(치아 노출 비율, 윗니-아랫입술 근접도), 0~1
+    ※ 앱(vision.features)은 roundness 를 입 안쪽 세로/가로로, teeth 를 치아 비율/0.5 로
+      계산하므로 이 스크립트 값과 조금 다르다.
     """
     w = max(raw["width"], 1e-6)
     return {

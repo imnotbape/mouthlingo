@@ -1,12 +1,12 @@
 """4단계 판정: 소리별 입모양 채점, DTW로 시계열 비교.
 
-특징 벡터 규약 (analysis 단계가 이 순서로 만들어 넘긴다)
+특징 벡터 규약 (vision.features.to_mouth_features 가 이 순서로 만들어 넘긴다)
 --------------------------------------------------------
 ``MouthFeatures`` 한 개가 프레임 한 장이고, 배열로는 ``[opening, width, roundness, teeth]`` 순서다.
 
 1. opening   : 입 벌림. 안쪽 입술 세로 간격 / 입 폭. 다문 입 0, 크게 벌린 아 약 0.75.
 2. width     : 입 폭. 현재 입꼬리 사이 거리 / 무표정 기준 입 폭. 기준 1.0, 이 약 1.15, 우 약 0.7.
-3. roundness : 둥글기. 바깥 입술 윤곽의 원형도 4πA/P² (0~1). 오·우처럼 모으면 1에 가까움.
+3. roundness : 둥글기. 입 안쪽 세로 / 안쪽 가로 (0~1). 이 약 0.15, 아 약 0.65, 오·우 약 0.9.
 4. teeth     : 치아 노출·근접도 (0~1). 윗니가 보이고 아랫입술에 가까울수록 1. f·v 약 0.9.
 
 채점 규칙
@@ -245,6 +245,7 @@ class SoundJudge:
             return JudgeState(self.state, self.smoothed or 0.0, raw, self.hold, self.hold_frames)
 
         raw = score_sound(features, self.target)
+        # EMA: 새 점수를 alpha 만큼만 반영해 프레임마다 튀는 점수를 부드럽게 만든다
         if self.smoothed is None:
             self.smoothed = raw.score
         else:
@@ -274,6 +275,7 @@ def dtw(
     n, m = cost.shape
     acc = np.full((n + 1, m + 1), np.inf)
     acc[0, 0] = 0.0
+    # acc[i, j] = 앞 i 프레임과 j 프레임을 맞췄을 때의 최소 누적 비용
     for i in range(1, n + 1):
         if window is None:
             lo, hi = 1, m

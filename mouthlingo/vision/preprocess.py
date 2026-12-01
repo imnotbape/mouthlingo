@@ -38,6 +38,9 @@ def apply_clahe(
 ) -> np.ndarray:
     """CLAHE(대비 제한 적응형 히스토그램 평활화)로 조명을 보정한다.
 
+    영상을 타일로 나눠 타일마다 평활화하므로 얼굴 한쪽만 어두워도 그쪽을 살릴 수 있다.
+    clip_limit 로 히스토그램 높이를 잘라 잡음이 지나치게 커지지 않게 한다.
+
     컬러 영상은 LAB 색공간으로 바꾼 뒤 밝기 채널(L)에만 CLAHE 를 적용하고
     a, b 채널은 그대로 두어 색감(입술 색 등)이 변하지 않게 한다.
     흑백 영상은 그대로 CLAHE 를 적용한다.
@@ -96,7 +99,8 @@ def correct_lighting(
 
     Args:
         frame: BGR 또는 흑백 uint8 영상
-        method: "clahe"(기본) · "global"(전역 평활화) · "none"(보정 안 함)
+        method: "clahe" · "global"(전역 평활화) · "none"(보정 안 함).
+            앱 설정 기본값은 "none" (밝은 방에서는 인식률이 같고 더 빠름, configs/default.yaml).
         clip_limit, tile_grid_size: CLAHE 설정
         gamma: 지정하면 평활화 전에 감마 보정을 먼저 적용한다. None 이면 생략.
     """
@@ -132,6 +136,7 @@ def high_freq_ratio(
 ) -> float:
     """FFT 고주파 에너지 비율(0~1)을 계산한다.
 
+    흐린 영상은 경계가 뭉개져 고주파(빠르게 바뀌는 성분)가 줄어든다는 점을 이용한다.
     1) np.fft.fft2 로 2차원 푸리에 변환
     2) np.fft.fftshift 로 저주파를 중심으로 이동
     3) 중심 원(저주파) 바깥의 에너지 |F|^2 합 / 전체 에너지 합

@@ -3,7 +3,7 @@
 수업 예제 opencv_camera_lab/05_face_recognition 의 흐름을 앱에 맞게 옮긴 것.
     05a 얼굴 촬영  → FaceCapture: 정면 얼굴을 잘라 프로필마다 30장 저장
     05b 학습       → FaceStore.train(): cv2.face.LBPHFaceRecognizer (radius 1, neighbors 8, grid 8x8)
-    05c 인식       → FaceLogin: 여러 프레임을 모아 같은 사람이 연속으로 나오면 그 프로필로 로그인
+    05c 인식       → FaceLogin: 최근 12프레임 중 8번 이상 같은 프로필로 나오면 로그인 (다수결)
 
 예제와 다른 점
     - 얼굴 위치는 Haar 대신 이미 돌리고 있는 MediaPipe 얼굴 랜드마크의 외곽 상자로 자른다
@@ -42,7 +42,10 @@ def has_lbph() -> bool:
 
 
 def crop_face(frame_bgr: np.ndarray, landmarks: np.ndarray, margin: float = MARGIN) -> np.ndarray | None:
-    """랜드마크 외곽 상자로 얼굴을 잘라 흑백 + 히스토그램 평활화 + 200x200 으로 맞춘다."""
+    """랜드마크 외곽 상자로 얼굴을 잘라 흑백 + 히스토그램 평활화 + 200x200 으로 맞춘다.
+
+    평활화로 조명 밝기 차이를 줄여야 LBPH 가 같은 사람을 같은 얼굴로 본다.
+    """
     if landmarks is None or len(landmarks) == 0:
         return None
     h, w = frame_bgr.shape[:2]
