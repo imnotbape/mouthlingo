@@ -119,3 +119,33 @@ def test_report_shows_rhythm(app, tmp_path):
     assert "리듬 평균 77점" in page.summary.text()
     col = [page.recent.horizontalHeaderItem(c).text() for c in range(page.recent.columnCount())].index("리듬")
     assert {page.recent.item(r, col).text() for r in range(2)} == {"77", ""}
+
+
+def test_attempt_starts_after_audio_ends(app, tmp_path, monkeypatch):
+    from mouthlingo.ui import lesson_page
+    from mouthlingo.ui.main_window import MainWindow
+    from mouthlingo.learning.lesson import Phase
+
+    finish = []
+    monkeypatch.setattr(lesson_page, "speak_async", lambda *a, on_done=None, **k: finish.append(on_done) or True)
+    monkeypatch.setattr(lesson_page.gemini, "is_available", lambda: False)
+    ctx = AppContext(load_config(), db_path=":memory:", settings_path=tmp_path / "s.json")
+    ctx.set_neutral_width(0.55)
+    ctx.set_mouth_shapes({"a": {"mean": [0.3, 1.0, 0.3, 0.1], "std": [0.02] * 4}})
+    pts = make_landmarks(open_px=5, inner_width_px=120)
+    pipe = Pipeline(ctx.config, analyzer=LipAnalyzer(landmarker=FakeLandmarker(pts)))
+    win = MainWindow(ctx, start_camera=False, pipeline=pipe)
+    page = win.lesson
+    page.start_lesson()
+    r = page.runner
+    assert r.phase == Phase.PROMPT and r.hold_prompt and finish  # 소리 나오는 중 → 대기
+    r._t0 -= 10  # 듣기 시간이 한참 지나도
+    page.on_frame(QImage(8, 8, QImage.Format.Format_RGB888), pipe.process(_mouth_frame(pts), timestamp_ms=0), 30.0)
+    assert r.phase == Phase.PROMPT
+    finish[-1]("gemini")  # 재생 끝
+    assert not r.hold_prompt
+    r._t0 -= r.after_audio_seconds
+    page.on_frame(QImage(8, 8, QImage.Format.Format_RGB888), pipe.process(_mouth_frame(pts), timestamp_ms=33), 30.0)
+    assert r.phase == Phase.ATTEMPT
+    page.stop_lesson()
+    win.close()
