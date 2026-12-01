@@ -14,7 +14,7 @@ MAX_FEATURE_VALUES = 5000  # 랜드마크 좌표 몇 프레임 정도. 이보다
 
 @dataclass(frozen=True)
 class User:
-    """사용자 (이름으로 선택, 얼굴 로그인 없음)."""
+    """사용자 (이름으로 고르거나, 얼굴을 등록했으면 얼굴 로그인으로 고름)."""
 
     id: int
     name: str

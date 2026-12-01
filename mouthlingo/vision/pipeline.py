@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 
 from mouthlingo.vision import output, preprocess
+from mouthlingo.vision.face_id import crop_face
 from mouthlingo.vision.analysis import LipAnalyzer, LipFeatures, ModelNotFoundError, is_frontal
 from mouthlingo.vision.decision import MouthFeatures
 from mouthlingo.vision.features import DEFAULT_NEUTRAL_WIDTH, to_mouth_features
@@ -41,6 +42,7 @@ class FrameResult:
     brightness: float = 0.0
     timestamp_ms: int = 0
     face_turned: bool = False              # 고개를 옆으로 돌려 입모양을 믿을 수 없음 (lip·mouth 는 None)
+    face: np.ndarray | None = field(default=None, repr=False)  # 얼굴 등록·로그인용 200x200 흑백 (collect_face 일 때만)
 
 
 class Pipeline:
@@ -61,6 +63,7 @@ class Pipeline:
         self.neutral_width = DEFAULT_NEUTRAL_WIDTH
         self.target_mean: np.ndarray | None = None       # 목표 입모양 [opening, width, ...]
         self.show_landmarks = True
+        self.collect_face = False   # True 면 정면 얼굴을 잘라 FrameResult.face 로 넘긴다 (얼굴 등록·로그인 중에만)
         self.error: str | None = None
 
         model = cfg.get("model", {}).get("face_landmarker", "models/face_landmarker.task")
@@ -127,6 +130,11 @@ class Pipeline:
             if lip is not None:
                 mouth = to_mouth_features(lip, self.neutral_width)
 
+        # 얼굴 등록·로그인: 오버레이를 그리기 전 원본에서, 정면일 때만 자른다
+        face = None
+        if self.collect_face and landmarks is not None and not face_turned:
+            face = crop_face(frame, landmarks)
+
         # 5단계 출력
         out = pre
         if landmarks is not None and not face_turned:
@@ -151,7 +159,7 @@ class Pipeline:
             output.draw_status(out, f"BLUR {self._blur_score:.1f}", output.YELLOW, row)
 
         return FrameResult(out, lip, mouth, landmarks, self._blurry, self._blur_score,
-                           brightness, timestamp_ms, face_turned)
+                           brightness, timestamp_ms, face_turned, face)
 
     def close(self) -> None:
         if self.analyzer is not None:
