@@ -2,8 +2,6 @@
 .env
 cache/*
 results/*
-!cache/.gitkeep
-!results/.gitkeep
 !results/benchmark/
 __pycache__/
 *.pyc
