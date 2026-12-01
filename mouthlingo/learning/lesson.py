@@ -22,6 +22,7 @@ from enum import Enum
 
 import numpy as np
 
+from mouthlingo.learning.coaching import Coaching, HintTracker, coach_sound, coach_word
 from mouthlingo.learning.items import Item
 from mouthlingo.learning.levels import Grade, Level, grade_score
 from mouthlingo.learning.review import ReviewQueue
@@ -89,6 +90,7 @@ class AttemptResult:
     features: dict = field(default_factory=dict)  # 숫자만 (평균 특징 등)
     detail: str = ""
     rhythm: RhythmScore | None = None  # Lv2·3 FFT 리듬 (비교할 수 없으면 None)
+    coaching: Coaching | None = None  # 소리별로 무엇을 어떻게 고칠지
 
 
 _SMALL_KANA = set("ぁぃぅぇぉゃゅょゎァィゥェォャュョヮ")
@@ -172,6 +174,9 @@ class LessonRunner:
         self._best = 0.0
         self._seq: list[MouthFeatures] = []
         self._seq_t: list[float] = []  # _seq 각 프레임의 시도 시작 후 시각 (리듬 FFT 용)
+        # 연습 중 한 줄 코칭 힌트 (UI 가 ATTEMPT 동안 보여 줌)
+        self.live_hint = ""
+        self._hint = HintTracker()
 
     # ------------------------------------------------------------ 상태 조회
     @property
@@ -272,6 +277,8 @@ class LessonRunner:
         self._seq = []
         self._seq_t = []
         self._judge = None
+        self._hint.reset()
+        self.live_hint = ""
         if not self.is_word:
             self._judge = SoundJudge(self.targets[self.sounds[0]],
                                      enter=self.judge_enter,
@@ -317,6 +324,7 @@ class LessonRunner:
             return None
 
         elapsed = now - self._t0
+        self.live_hint = self._hint.update(mouth, self.targets[self.sounds[self.current_index(now)]])
         if self.is_word:
             if mouth is not None:
                 self._seq.append(mouth)
@@ -326,6 +334,8 @@ class LessonRunner:
                 return "result"
             return None
 
+        if mouth is not None:
+            self._seq.append(mouth)
         self._judge.hold_frames = self.hold_frames_now()
         state = self._judge.update(mouth)
         self.live_score = state.score
@@ -344,14 +354,14 @@ class LessonRunner:
 
     # ------------------------------------------------------------ 채점 마무리
     def _record(self, score: float, wrong: str | None, features: dict, detail: str,
-                rhythm: RhythmScore | None = None) -> None:
+                rhythm: RhythmScore | None = None, coaching: Coaching | None = None) -> None:
         score = float(np.clip(score, 0.0, 100.0))
         cleared = self.review.record(self.current.id, score)
         if self.current.id in self.remaining:
             self.remaining.remove(self.current.id)
         self.turns += 1
         res = AttemptResult(self.current, score, grade_score(score), wrong, cleared,
-                            features, detail, rhythm)
+                            features, detail, rhythm, coaching)
         self.results.append(res)
         self.last_result = res
         self.phase = Phase.RESULT
@@ -363,8 +373,10 @@ class LessonRunner:
             wrong = FEATURE_LABELS[raw.worst_feature]
         elif not passed:
             wrong = "얼굴 인식"
+        coaching = coach_sound(self._seq, self.targets[self.sounds[0]], passed)
         self._record(score, wrong, {"z": np.round(raw.z, 3).tolist()} if np.all(np.isfinite(raw.z)) else {},
-                     "핵심 입모양 유지 성공" if passed else "시간 안에 입모양을 유지하지 못함")
+                     "핵심 입모양 유지 성공" if passed else "시간 안에 입모양을 유지하지 못함",
+                     coaching=coaching)
 
     def _finish_word(self) -> None:
         if len(self._seq) < max(5, len(self.sounds)):
@@ -384,7 +396,7 @@ class LessonRunner:
         if rhythm is not None:
             feats["rhythm"] = rhythm.to_dict()
             detail += "\n" + rhythm.summary()
-        self._record(ws.score, wrong, feats, detail, rhythm)
+        self._record(ws.score, wrong, feats, detail, rhythm, coach_word(seq, ws, self.targets))
 
 
 def summarize_live(mouth: MouthFeatures | None, target: SoundTarget) -> float:

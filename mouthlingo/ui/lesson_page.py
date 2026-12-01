@@ -143,6 +143,12 @@ class LessonPage(QWidget):
         self.grade_label = QLabel("")
         self.grade_label.setFont(big_font(16))
         self.grade_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        # 연습 중 실시간 코칭 한 줄 ("입을 더 크게 벌려요" 등)
+        self.coach_label = QLabel("")
+        self.coach_label.setWordWrap(True)
+        self.coach_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.coach_label.setFont(big_font(13))
+        self.coach_label.setStyleSheet("color:#1565c0;")
         self.detail_label = QLabel("")
         self.detail_label.setWordWrap(True)
         self.detail_label.setStyleSheet("color:#666;")
@@ -167,8 +173,8 @@ class LessonPage(QWidget):
         btns.addWidget(self.next_btn, 1, 1)
 
         for w in (self.phase_label, self.item_label, self.reading_label, self.meaning_label,
-                  self.hint_label, self.source_label, self.timer_bar, self.score_label, self.grade_label, self.detail_label,
-                  self.feedback_label):
+                  self.hint_label, self.source_label, self.timer_bar, self.score_label, self.grade_label, self.coach_label,
+                  self.detail_label, self.feedback_label):
             side.addWidget(w)
         side.addLayout(btns)
         side.addStretch(1)
@@ -421,6 +427,7 @@ class LessonPage(QWidget):
         self.score_label.setText("--")
         self.score_label.setStyleSheet("")
         self.grade_label.setText("")
+        self.coach_label.setText("")
         self.detail_label.setText("")
         self.feedback_label.setText("")
 
@@ -443,12 +450,21 @@ class LessonPage(QWidget):
         self.detail_label.setText(detail)
         self.phase_label.setText("‘다음’ 또는 ‘다시 하기’를 누르세요")
         self.lesson_bar.setValue(int(self.runner.progress * 100))
-        self.feedback_label.setText(gemini.offline_feedback(r.item.text, r.score, r.wrong_segment))
+        # 소리별 고칠 점 (규칙 기반). Gemini 가 되면 이 내용을 말투만 다듬어 바꿔 보여 준다
+        tips = r.coaching.lines() if r.coaching is not None and r.coaching.tips else None
+        self.coach_label.setText("")
+        offline = gemini.offline_feedback(r.item.text, r.score, r.wrong_segment, tips)
+        if r.coaching is not None and r.coaching.personal and tips:
+            offline += "\n(등록한 내 입모양 기준)"
+        elif r.coaching is not None and not tips and r.coaching.praise and r.score < 70:
+            offline += "\n" + r.coaching.praise
+        self.feedback_label.setText(offline)
         if self.ctx.settings.get("use_gemini", True) and gemini.is_available():
             self._feedback_token += 1
             token = self._feedback_token
             self.feedback_label.setText(self.feedback_label.text() + "\n(Gemini 코칭 받는 중…)")
             run_async(gemini.feedback_text, r.item.text, r.score, r.wrong_segment, lang,
+                      tips=tips,
                       callback=lambda res, t=token, fb=self.feedback_label.text(): self._on_feedback(t, res, fb))
         self.refresh_progress()
         self.progress_changed.emit()
@@ -515,6 +531,7 @@ class LessonPage(QWidget):
                 hold = int(r.hold_progress * 100)
                 self.phase_label.setText(f"입모양을 맞추고 유지하세요! 유지 {hold}%  ({left:.0f}초)")
                 self.score_label.setText(f"{r.live_score:.0f}")
+            self.coach_label.setText(f"👄 {r.live_hint}" if r.live_hint else "")
             if res.face_turned:
                 self.phase_label.setText("정면을 봐 주세요! 옆얼굴은 채점하지 않아요")
             elif res.lip is None:
