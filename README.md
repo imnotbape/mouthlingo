@@ -19,7 +19,8 @@ mouthlingo/
   storage/              SQLite
   ui/                   PySide6 화면 (프로필·얼굴 로그인, 레슨, 리포트, 설정)
 models/                 face_landmarker.task
-data/ scripts/ notebooks/ tests/ cache/ results/
+data/ scripts/ tests/
+cache/ results/         실행하면 자동으로 생김 (git에 올리지 않음, 벤치마크 결과만 results/benchmark/)
 ```
 
 ## 설치
