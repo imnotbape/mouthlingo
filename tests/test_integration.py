@@ -180,3 +180,21 @@ def test_hold_seconds_uses_measured_fps():
         t += 1 / 15
         r.feed(None, None, t)
     assert r.hold_frames_now() == 3  # 0.2초 × 15 FPS
+
+
+def test_prompt_waits_for_audio_then_starts():
+    r = LessonRunner([get_item("ko-s-a")], TARGETS, neutral_width=0.55, prompt_seconds=2.5)
+    r.start(0.0)
+    r.hold_prompt = True  # 예시 음성 재생 중
+    assert r.feed(None, None, 5.0) is None and r.phase == Phase.PROMPT
+    assert r.time_left(5.0) == pytest.approx(2.5)
+    r.release_prompt(6.0)  # 재생 끝
+    assert r.feed(None, None, 6.3) is None
+    assert r.feed(None, None, 6.0 + r.after_audio_seconds + 0.01) == "attempt"
+
+
+def test_prompt_hold_has_safety_limit():
+    r = LessonRunner([get_item("ko-s-a")], TARGETS, neutral_width=0.55, prompt_seconds=2.5)
+    r.start(0.0)
+    r.hold_prompt = True
+    assert r.feed(None, None, r.max_listen_seconds + 0.1) == "attempt"
