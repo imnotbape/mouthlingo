@@ -97,10 +97,19 @@ def score_band(score: float) -> str:
     return "retry"
 
 
-def offline_feedback(target: str, score: float, wrong_segment: str | None = None) -> str:
-    """네트워크 없이 쓰는 기본 피드백 문장."""
+def offline_feedback(target: str, score: float, wrong_segment: str | None = None,
+                     tips: list[str] | None = None) -> str:
+    """네트워크 없이 쓰는 기본 피드백 문장.
+
+    tips: learning.coaching 이 고른 소리별 고칠 점 문장. 있으면 일반 문장 대신 그대로 보여 준다.
+    """
     band = score_band(score)
     s = round(score)
+    if tips:
+        head = {"pass": f"'{target}' {s}점, 통과예요!",
+                "close": f"'{target}' {s}점, 거의 다 왔어요.",
+                "retry": f"'{target}' {s}점, 한 번 더 해 볼까요?"}[band]
+        return head + "\n" + "\n".join(f"• {t}" for t in tips)
     if band == "pass":
         return f"'{target}' {s}점, 통과예요! 입모양이 목표와 잘 맞았어요."
     seg = f" 특히 '{wrong_segment}' 부분의 입모양을 거울 보듯 천천히 다시 해 보세요." if wrong_segment else ""
@@ -116,12 +125,15 @@ def feedback_text(
     lang: str = "en",
     audio_wav: bytes | None = None,
     client=None,
+    tips: list[str] | None = None,
 ) -> str:
     """문항 하나에 대한 짧은 코칭 문장을 한국어로 만든다.
 
     target: 목표 단어/소리, score: 0~100 입모양 점수,
     wrong_segment: 점수가 낮았던 구간(예: 'th', 'ㅂ'), lang: 학습 언어 코드,
     audio_wav: 녹음한 발음(WAV 바이트, 선택). 영상/이미지는 받지 않는다.
+    tips: 프로그램이 입모양 특징으로 찾은 고칠 점(한국어 문장). Gemini 는 내용은 그대로 두고
+        말투만 다듬는다. 실패하면 offline_feedback 이 tips 를 그대로 보여 준다.
     """
     lang_name = LANG_NAMES.get(lang, lang)
     prompt = (
@@ -130,6 +142,8 @@ def feedback_text(
         f"- 학습 언어: {lang_name}\n- 목표: {target}\n- 입모양 점수: {round(score)}/100 "
         f"(70 이상 통과, 50~70 아쉬움, 50 미만 재도전)\n"
         f"- 점수가 낮은 구간: {wrong_segment or '없음'}\n"
+        + (("- 프로그램이 입모양을 재서 찾은 고칠 점 (이 내용을 그대로 살려 말하고, 없는 문제를 지어내지 마):\n"
+            + "".join(f"  · {t}\n" for t in tips)) if tips else "")
         + ("- 함께 보낸 녹음 음성도 참고해서 발음을 짚어 줘.\n" if audio_wav else "")
         + "입술·턱·혀 위치를 기준으로 한국어 2문장 이내, 친근한 말투로 피드백해 줘. "
         "점수 숫자를 그대로 반복하지 말고 바로 고칠 수 있는 팁 하나를 줘."
@@ -142,7 +156,7 @@ def feedback_text(
         except Exception as e:
             log.warning("음성 첨부 실패, 텍스트만 전송: %s", e)
     text = _generate(contents, client=client)
-    return text or offline_feedback(target, score, wrong_segment)
+    return text or offline_feedback(target, score, wrong_segment, tips)
 
 
 # ---------------------------------------------------------------- 레슨 생성
