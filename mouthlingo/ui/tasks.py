@@ -42,8 +42,11 @@ def run_async(fn, *args, callback=None, **kwargs) -> None:
 _speak_lock = threading.Lock()
 
 
-def speak_async(text: str, lang: str) -> bool:
-    """TTS 로 읽어 준다. 이미 읽는 중이면 건너뛰고 False."""
+def speak_async(text: str, lang: str, on_done=None) -> bool:
+    """TTS 로 읽어 준다. 이미 읽는 중이면 건너뛰고 False.
+
+    on_done(결과) 는 재생이 끝나면 UI 스레드에서 불린다 (실패해도 불림).
+    """
     if not _speak_lock.acquire(blocking=False):
         return False
 
@@ -59,5 +62,5 @@ def speak_async(text: str, lang: str) -> bool:
         finally:
             _speak_lock.release()
 
-    run_async(job)
+    run_async(job, callback=on_done)
     return True

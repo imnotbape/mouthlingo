@@ -143,6 +143,11 @@ class LessonRunner:
         if neutral_width is not None:
             self.calibration.value = float(neutral_width)
         self.prompt_seconds = prompt_seconds
+        # 예시 음성이 나오는 동안은 듣기 단계에 머문다 (UI 가 재생 끝에 release_prompt 를 부름).
+        # 재생이 끝나지 않는 경우를 대비해 max_listen_seconds 가 지나면 그냥 시작한다.
+        self.hold_prompt = False
+        self.after_audio_seconds = 0.6
+        self.max_listen_seconds = 20.0
         self.sound_timeout = sound_timeout
         self.hold_frames = hold_frames
         self.seconds_per_viseme = seconds_per_viseme
@@ -216,6 +221,8 @@ class LessonRunner:
         if self.phase == Phase.ATTEMPT:
             return max(0.0, self.attempt_duration() - (now - self._t0))
         if self.phase == Phase.PROMPT:
+            if self.hold_prompt:
+                return self.prompt_seconds
             return max(0.0, self.prompt_seconds - (now - self._t0))
         return 0.0
 
@@ -261,6 +268,7 @@ class LessonRunner:
 
     def _begin_prompt(self, now: float) -> None:
         self.phase = Phase.PROMPT
+        self.hold_prompt = False
         self._t0 = now
         self.live_score = 0.0
         self.hold_progress = 0.0
@@ -288,6 +296,12 @@ class LessonRunner:
         self._next_item(now)
         return self.phase
 
+    def release_prompt(self, now: float) -> None:
+        """예시 음성이 끝났다: after_audio_seconds 뒤에 시도를 시작한다."""
+        if self.phase == Phase.PROMPT and self.hold_prompt:
+            self.hold_prompt = False
+            self._t0 = now - max(0.0, self.prompt_seconds - self.after_audio_seconds)
+
     def skip_prompt(self, now: float) -> None:
         """듣기 단계를 건너뛰고 바로 시작."""
         if self.phase == Phase.PROMPT:
@@ -308,6 +322,8 @@ class LessonRunner:
             return None
 
         if self.phase == Phase.PROMPT:
+            if self.hold_prompt and now - self._t0 < self.max_listen_seconds:
+                return None
             if now - self._t0 >= self.prompt_seconds:
                 self._begin_attempt(now)
                 return "attempt"

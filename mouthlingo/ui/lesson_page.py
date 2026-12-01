@@ -80,6 +80,7 @@ class LessonPage(QWidget):
         self._reg_then_lesson = False
         self.session_id: int | None = None
         self._feedback_token = 0
+        self._audio_token = 0  # 예전 문항의 재생 끝 알림은 무시
         self._build()
         self.refresh_progress()
 
@@ -374,8 +375,28 @@ class LessonPage(QWidget):
         self._update_buttons()
 
     def speak_item(self):
-        if self.runner and self.runner.current and self.ctx.settings.get("use_tts", True):
-            speak_async(self.runner.current.text, self.runner.current.language)
+        """예시 음성을 들려준다. 듣기 단계라면 재생이 끝날 때까지 채점을 시작하지 않는다."""
+        r = self.runner
+        if not (r and r.current and self.ctx.settings.get("use_tts", True)):
+            return
+        listening = r.phase == Phase.PROMPT
+        self._audio_token += 1
+        token = self._audio_token
+        if listening:  # 재생 끝 알림보다 먼저 걸어 둔다
+            r.hold_prompt = True
+        started = speak_async(r.current.text, r.current.language,
+                              on_done=lambda _res, t=token: self._on_audio_done(t))
+        if not started:  # 이미 다른 소리를 읽는 중 → 기다리지 않음
+            r.hold_prompt = False
+        elif listening and r.hold_prompt:
+            self.phase_label.setText("🔊 잘 들어 보세요. 소리가 끝나면 바로 시작해요")
+
+    def _on_audio_done(self, token: int):
+        r = self.runner
+        if r is None or token != self._audio_token or r.phase != Phase.PROMPT or not r.hold_prompt:
+            return
+        r.release_prompt(time.perf_counter())
+        self.phase_label.setText("시작! 화면의 점선 입모양을 따라 하세요")
 
     # ------------------------------------------------------------ 상태 변화
     def _apply_neutral(self):
@@ -391,7 +412,7 @@ class LessonPage(QWidget):
         self.source_label.setText(source_html(it))
         self.phase_label.setText("잘 듣고 화면의 점선 입모양을 따라 할 준비를 하세요")
         self.lesson_bar.setValue(int(self.runner.progress * 100))
-        self.speak_item()
+        self.speak_item()  # 소리를 켜 두었으면 재생이 끝난 뒤에 채점이 시작됨
         self._update_buttons()
 
     def _on_done(self):
