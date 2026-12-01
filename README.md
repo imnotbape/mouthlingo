@@ -21,6 +21,7 @@ mouthlingo/
 models/                 face_landmarker.task
 data/ scripts/ tests/
 cache/ results/         실행하면 자동으로 생김 (git에 올리지 않음)
+                        results/ 안: benchmark/ (실험별), video/ (영상 특징), dev/ (개발 모드 값), exports/ (CSV 내보내기), logs/ (크래시 기록)
 ```
 
 ## 설치
@@ -70,7 +71,7 @@ Lv2·3 결과에는 DTW 점수와 별도로 **말 리듬 점수**가 붙습니�
 `python main.py --dev`로 켜거나, 앱에서 `F12` 또는 설정 화면의 `개발 모드`를 누르면 오른쪽에 슬라이더 창이 열립니다 (4장 트랙바).
 CLAHE clip·타일 수, 감마, 흐림 기준은 다음 프레임부터, 판정 진입/이탈 점수·EMA α·유지 시간·개별 소리 최대 시간·음절당 시간은 다음 시도부터 반영됩니다.
 아래에는 FPS·흐림 점수·밝기·입모양 특징과 마지막 시도의 리듬 스펙트럼(기준 점선, 나 파랑)이 보입니다.
-`값 저장`은 `results/dev_params.yaml`에 쓰며, 원본 `configs/default.yaml`은 직접 옮겨 적습니다.
+`값 저장`은 `results/dev/dev_params.yaml`에 쓰며, 원본 `configs/default.yaml`은 직접 옮겨 적습니다.
 OpenCV 창에서 트랙바로 보려면 `python main.py --cv --dev` (`s` 저장, `q` 종료).
 
 ### 소리별 코칭
@@ -97,7 +98,7 @@ OpenCV 창에서 트랙바로 보려면 `python main.py --cv --dev` (`s` 저장,
 | 앱 | `F12` | 개발 모드 창 열기 / 닫기 |
 | 앱 | `Q` · `Ctrl+Q` · 창 닫기(X) | 레슨 기록 저장 후 웹캠 · 모델 정리하고 종료 (이름 입력 칸에서는 `Q`가 글자로 들어감) |
 | OpenCV 창 | `q` | 종료 |
-| OpenCV 창 (`--dev`) | `s` | 트랙바 값을 `results/dev_params.yaml`에 저장 |
+| OpenCV 창 (`--dev`) | `s` | 트랙바 값을 `results/dev/dev_params.yaml`에 저장 |
 
 레슨 버튼: `레슨 시작` · `그만하기` · `무표정 다시 보정` · `🔊 다시 듣기` · `바로 시작`(듣기 건너뛰기) · `다시 하기` · `다음 ▶`
 
@@ -124,7 +125,7 @@ OpenCV 창에서 트랙바로 보려면 `python main.py --cv --dev` (`s` 저장,
 | "웹캠 0번을 열 수 없습니다" / 영상이 안 나옴 | 다른 앱(Zoom, Teams, 카메라 앱)이 웹캠을 쓰고 있는지 닫아 보세요. Windows 설정 › 개인 정보 › 카메라에서 "데스크톱 앱이 카메라에 액세스" 를 켜세요. 노트북 카메라 차단 스위치 · 단축키도 확인하고, 설정 화면에서 카메라 번호를 1로 바꿔 `카메라 다시 연결`을 눌러 보세요. |
 | 영상 대신 카메라에 X 표시된 아이콘만 나옴 | DirectShow 로 열 때 생기는 현상입니다. `configs/default.yaml` 의 `camera.backend` 를 `auto`(기본, Media Foundation 먼저) 또는 `msmf` 로 두세요. 좌우 반전(셀카 모드)은 `camera.mirror` 로 켜고 끕니다. |
 | 카메라 차단 그림만 나오고 FPS가 2 이하 | 개인 정보 설정이나 차단 스위치로 막힌 상태입니다. 위와 같이 확인하세요. |
-| 앱이 아무 창 없이 꺼짐 (종료 코드 `0xC0000409` 등) | 네이티브 라이브러리(MediaPipe, Qt) 크래시입니다. `results/crash.log`에 마지막 파이썬 위치가 남으니 확인하세요. `opencv-python`이 `opencv-contrib-python`과 같이 깔려 있으면 `pip uninstall opencv-python` 후 다시 설치하세요. |
+| 앱이 아무 창 없이 꺼짐 (종료 코드 `0xC0000409` 등) | 네이티브 라이브러리(MediaPipe, Qt) 크래시입니다. `results/logs/crash.log`에 마지막 파이썬 위치가 남으니 확인하세요. `opencv-python`이 `opencv-contrib-python`과 같이 깔려 있으면 `pip uninstall opencv-python` 후 다시 설치하세요. |
 | "입술 분석 모델을 불러오지 못했어요" / 화면에 NO MODEL | `models/face_landmarker.task`가 없습니다. 위 설치 항목의 명령으로 받으세요. |
 | 얼굴 로그인이 다른 사람으로 됨 / 늘 못 알아봄 | 등록할 때와 조명이 많이 다르면 `현재 프로필 얼굴 다시 등록`을 하세요. 다른 사람으로 잘못 고르면 `face.threshold` 를 낮추고(예: 60), 늘 못 알아보면 높이세요(예: 90). |
 | 화면에 NO FACE | 얼굴이 정면으로 보이게 앉고, 너무 어두우면 조명을 켜세요. |
@@ -180,11 +181,11 @@ python scripts/extract_video_features.py lesson.mp4 lesson_segments.csv
 ```
 
 ```powershell
-python scripts/update_targets.py results/lesson_summary.json
+python scripts/update_targets.py results/video/lesson_summary.json
 ```
 
-- 결과는 `results/`(git 제외)에 숫자만 저장합니다: `*_frames.csv`(프레임별), `*_summary.csv/json`(소리별 평균·표준편차). 영상 프레임·이미지는 저장하지 않습니다.
-- `update_targets.py`는 원본을 덮어쓰지 않고 `results/targets_proposed.json`에 쓰고 diff를 보여 줍니다. 확인 후 직접 옮깁니다.
+- 결과는 `results/video/`(git 제외)에 숫자만 저장합니다: `*_frames.csv`(프레임별), `*_summary.csv/json`(소리별 평균·표준편차). 영상 프레임·이미지는 저장하지 않습니다.
+- `update_targets.py`는 원본을 덮어쓰지 않고 `results/video/targets_proposed.json`에 쓰고 diff를 보여 줍니다. 확인 후 직접 옮깁니다.
 - 허용오차 = max(2σ, 0.05), 기존 값과는 `n / (n + 30)` 비율로 섞습니다 (`--k`, `--min-tol`, `--prior-frames`로 조정).
 
 ## 실험·평가 벤치마크
@@ -195,7 +196,7 @@ python scripts/run_benchmark.py --only latency --source camera:0 --frames 300   
 python scripts/run_benchmark.py --quick                  # 빠른 확인
 ```
 
-결과는 `results/benchmark/`에 CSV, PNG 그림, 보고서용 표가 담긴 `summary.md`로 저장됩니다 (git에는 올리지 않으니 보고서에 쓸 그림·표는 따로 옮겨 두세요).
+결과는 `results/benchmark/` 아래 실험별 폴더(`latency/<입력>/`, `lighting/`, `blur/`, `dtw/`, `hysteresis/`)에 CSV, PNG 그림, 보고서용 표가 담긴 `summary.md`로 저장됩니다. 같은 실험을 다시 돌리면 그 폴더만 바뀌고, 웹캠(`latency/camera0/`)과 합성 프레임(`latency/synthetic/`) 결과는 따로 남습니다. 전체를 돌리면 `results/benchmark/summary.md`에 모든 실험 요약이 모입니다 (git에는 올리지 않으니 보고서에 쓸 그림·표는 따로 옮겨 두세요).
 
 | 실험 | 내용 | 주요 파일 |
 |---|---|---|

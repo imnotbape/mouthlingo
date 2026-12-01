@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 from mouthlingo.ui.context import ROOT
 from mouthlingo.vision import tuning
 
-DEV_PARAMS_PATH = ROOT / "results" / "dev_params.yaml"
+DEV_PARAMS_PATH = ROOT / "results" / "dev" / "dev_params.yaml"
 
 
 class RhythmPlot(QWidget):

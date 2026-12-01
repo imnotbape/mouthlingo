@@ -23,7 +23,7 @@ def test_enable_crash_log_writes_header():
     f = mod.enable_crash_log()
     try:
         f.flush()
-        text = (ROOT / "results" / "crash.log").read_text(encoding="utf-8")
+        text = (ROOT / "results" / "logs" / "crash.log").read_text(encoding="utf-8")
         assert "실행 ===" in text.splitlines()[-1]
     finally:
         faulthandler.disable()

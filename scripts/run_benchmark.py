@@ -6,7 +6,12 @@
     python scripts/run_benchmark.py --only latency --source data/sample.mp4
     python scripts/run_benchmark.py --quick            # 빠른 확인용 (적은 반복)
 
-결과는 results/benchmark/ 에 CSV, PNG, summary.md 로 저장된다.
+결과는 실험마다 하위 폴더에 CSV, PNG, summary.md 로 저장된다 (같은 실험을 다시 돌리면 그 폴더만 바뀜).
+
+    results/benchmark/
+      summary.md                 전체 실험을 돌렸을 때만 (모든 실험 요약)
+      latency/<입력>/            FPS·단계별 지연 (camera0, synthetic, 영상 이름 ...)
+      lighting/  blur/  dtw/  hysteresis/
 """
 from __future__ import annotations
 
@@ -255,6 +260,20 @@ def run_hysteresis(args, out: Path, md: list[str]):
            "![](hysteresis_flips.png)", "", "![](hysteresis_trace.png)", ""]
 
 
+def result_dir(out: Path, name: str, args) -> Path:
+    """실험별 하위 폴더. 지연은 입력마다 따로 (camera:0 → latency/camera0)."""
+    if name != "latency":
+        return out / name
+    src = args.source
+    slug = src.replace(":", "") if src.startswith("camera:") or src == "synthetic" else Path(src).stem
+    return out / "latency" / slug
+
+
+def _relink(lines: list[str], prefix: str) -> list[str]:
+    """하위 폴더 기준 그림 링크 ![](x.png) 를 상위 폴더 기준 ![](prefix/x.png) 로."""
+    return [ln.replace("![](", f"![]({prefix}/") for ln in lines]
+
+
 RUNNERS = {"latency": run_latency, "lighting": run_lighting, "blur": run_blur,
            "dtw": run_dtw, "hysteresis": run_hysteresis}
 
@@ -272,14 +291,20 @@ def main(argv=None) -> Path:
           f"{platform.system()} {platform.release()}, {platform.processor() or platform.machine()}",
           f"* 명령: `python scripts/run_benchmark.py {' '.join(argv if argv is not None else sys.argv[1:])}`",
           ""]
+    header = list(md)
     for name in args.only or EXPERIMENTS:
         t0 = time.perf_counter()
         print(f"[{name}] 실행 중...", flush=True)
-        RUNNERS[name](args, out, md)
-        print(f"[{name}] 완료 ({time.perf_counter() - t0:.1f}s)", flush=True)
+        sub = result_dir(out, name, args)
+        sub.mkdir(parents=True, exist_ok=True)
+        part: list[str] = []
+        RUNNERS[name](args, sub, part)
+        (sub / "summary.md").write_text("\n".join(header + part), encoding="utf-8")
+        md += _relink(part, sub.relative_to(out).as_posix())
+        print(f"[{name}] 완료 ({time.perf_counter() - t0:.1f}s) → {sub}", flush=True)
 
-    summary = out / ("summary.md" if not args.only else f"summary_{'_'.join(args.only)}.md")
-    summary.write_text("\n".join(md), encoding="utf-8")
+    if not args.only:  # 전체를 돌렸을 때만 모든 실험 요약을 위에 둔다
+        (out / "summary.md").write_text("\n".join(md), encoding="utf-8")
     print(f"결과: {out}")
     return out
 

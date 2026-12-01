@@ -231,12 +231,16 @@ def test_run_benchmark_script_writes_outputs(tmp_path):
     spec.loader.exec_module(mod)
     out = mod.main(["--quick", "--only", "latency", "dtw", "--no-landmark", "--frames", "8",
                     "--out", str(tmp_path)])
-    names = {p.name for p in out.iterdir()}
-    for f in ("latency_frames.csv", "latency_summary.csv", "latency_stages.png",
-              "dtw_scores.csv", "dtw_summary.csv", "dtw_distribution.png",
-              "summary_latency_dtw.md"):
-        assert f in names
-    assert "DTW" in (out / "summary_latency_dtw.md").read_text(encoding="utf-8")
+    lat, dtw = out / "latency" / "synthetic", out / "dtw"  # 실험별 하위 폴더
+    for f in ("latency_frames.csv", "latency_summary.csv", "latency_stages.png", "summary.md"):
+        assert (lat / f).exists(), f
+    for f in ("dtw_scores.csv", "dtw_summary.csv", "dtw_distribution.png", "summary.md"):
+        assert (dtw / f).exists(), f
+    assert "DTW" in (dtw / "summary.md").read_text(encoding="utf-8")
+    assert "![](latency_stages.png)" in (lat / "summary.md").read_text(encoding="utf-8")
+    assert not (out / "summary.md").exists()  # 일부만 돌리면 전체 요약은 안 만듦
+    assert mod.result_dir(out, "latency", mod.parse_args(["--source", "camera:0"])) == out / "latency" / "camera0"
+    assert mod._relink(["![](a.png)"], "blur") == ["![](blur/a.png)"]
 
 
 def test_preprocess_blur_score_is_brightness_invariant_ish():

@@ -4,7 +4,7 @@
     python main.py --dev  앱 + 개발 모드 슬라이더 창 (설정 화면에서도 켤 수 있음)
     python main.py --cv   예전 OpenCV 창으로 파이프라인만 확인 (q로 종료)
     python main.py --cv --dev   OpenCV 창 + 트랙바로 CLAHE·감마·흐림 기준 실시간 조정
-                                (s: results/dev_params.yaml 저장, q: 종료)
+                                (s: results/dev/dev_params.yaml 저장, q: 종료)
 """
 import faulthandler
 import sys
@@ -63,7 +63,7 @@ def run_cv(dev: bool = False):
             if key == ord("q"):
                 break
             if key == ord("s") and panel is not None:
-                out = tuning.save_yaml(panel.values, Path(__file__).resolve().parent / "results" / "dev_params.yaml")
+                out = tuning.save_yaml(panel.values, Path(__file__).resolve().parent / "results" / "dev" / "dev_params.yaml")
                 print(f"저장: {out}")
     finally:
         cam.release()
@@ -72,9 +72,9 @@ def run_cv(dev: bool = False):
 
 
 def enable_crash_log():
-    """네이티브 크래시(0xC0000409 등) 때 파이썬 위치를 results/crash.log 에 남긴다."""
-    path = Path(__file__).resolve().parent / "results" / "crash.log"
-    path.parent.mkdir(exist_ok=True)
+    """네이티브 크래시(0xC0000409 등) 때 파이썬 위치를 results/logs/crash.log 에 남긴다."""
+    path = Path(__file__).resolve().parent / "results" / "logs" / "crash.log"
+    path.parent.mkdir(parents=True, exist_ok=True)
     f = open(path, "a", encoding="utf-8")
     f.write(f"{chr(10)}=== {time.strftime('%Y-%m-%d %H:%M:%S')} 실행 ==={chr(10)}")
     f.flush()
