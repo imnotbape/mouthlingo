@@ -6,8 +6,8 @@ import logging
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QDockWidget, QHBoxLayout, QListWidget, QMainWindow, QMessageBox, QScrollArea,
-    QStackedWidget, QWidget,
+    QAbstractSpinBox, QApplication, QComboBox, QDockWidget, QHBoxLayout, QLineEdit, QListWidget,
+    QMainWindow, QMessageBox, QPlainTextEdit, QScrollArea, QStackedWidget, QTextEdit, QWidget,
 )
 
 from mouthlingo.ui.context import AppContext
@@ -86,6 +86,9 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("F12"), self, activated=lambda: self.set_dev_mode(
             not self.dev_dock.isVisible()))
         self.set_dev_mode(dev)
+        # 종료 키: Q (글자 입력 칸에서는 글자로 들어감), Ctrl+Q 는 어디서나
+        QShortcut(QKeySequence("Q"), self, activated=self.quit_by_key)
+        QShortcut(QKeySequence("Ctrl+Q"), self, activated=self.close)
 
         self.worker: CameraWorker | None = None
         self._pending_camera: int | None = None
@@ -172,6 +175,21 @@ class MainWindow(QMainWindow):
     def _on_camera_failed(self, msg: str):
         self.statusBar().showMessage(msg)
         self.lesson.video.setText(f"{msg}\n설정에서 카메라 번호를 바꿔 다시 연결해 보세요.")
+
+    def quit_by_key(self):
+        """Q 를 눌렀을 때. 이름 입력 칸 등에 쓰는 중이면 종료하지 않고 글자 q 를 넣는다."""
+        w = QApplication.focusWidget()
+        if isinstance(w, QComboBox) and w.isEditable():
+            w = w.lineEdit()
+        if isinstance(w, (QLineEdit, QTextEdit, QPlainTextEdit)) and not w.isReadOnly():
+            if isinstance(w, QLineEdit):
+                w.insert("q")
+            else:
+                w.insertPlainText("q")
+            return
+        if isinstance(w, QAbstractSpinBox):
+            return
+        self.close()  # closeEvent 에서 레슨 기록 저장, 웹캠·모델 정리
 
     def closeEvent(self, event):
         try:
