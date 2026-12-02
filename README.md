@@ -37,7 +37,7 @@ copy .env.example .env    # GEMINI_API_KEY 입력
 
 `opencv-python`은 같이 설치하지 마세요. `opencv-contrib-python`과 충돌합니다.
 
-얼굴 모델이 없으면 받기:
+얼굴 모델이 없으면 받기 (제출용 zip에는 `models/face_landmarker.task`가 이미 들어 있어 건너뛰어도 됩니다):
 
 ```powershell
 Invoke-WebRequest https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task -OutFile models\face_landmarker.task
