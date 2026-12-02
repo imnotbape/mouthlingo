@@ -15,6 +15,7 @@ preprocess:
   gamma: 1.0             # 1.0 이면 감마 보정 안 함
   method: none           # none | clahe | global. 밝은 방에서는 none 이 인식률 같고 더 빠름(실측 100% vs 100%, 11.5ms vs 19.1ms)
   blur_threshold: 10.0   # FFT 흐림 판정 기준
+  dark_threshold: 60     # 평균 밝기(0~255)가 이보다 낮으면 어두움 경고
 
 # 판정 값 (python main.py --dev 개발 모드 슬라이더로 조정해 볼 수 있음)
 lesson:

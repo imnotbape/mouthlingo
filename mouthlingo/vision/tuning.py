@@ -55,6 +55,7 @@ TUNABLES: tuple[Tunable, ...] = (
     Tunable("clahe_tile", "CLAHE 타일 수", 2, 16, 1, 8, integer=True),
     Tunable("gamma", "감마 (1 = 끔)", 0.3, 3.0, 0.05, 1.0),
     Tunable("blur_threshold", "흐림 기준 (FFT %)", 0.0, 50.0, 0.5, 10.0),
+    Tunable("dark_threshold", "어두움 기준 (밝기)", 0, 150, 1, 60, integer=True),
     Tunable("judge_enter", "판정 진입 점수", 50, 95, 1, 70, owner="lesson", integer=True),
     Tunable("judge_exit", "판정 이탈 점수", 30, 90, 1, 60, owner="lesson", integer=True),
     Tunable("judge_alpha", "점수 EMA α", 0.05, 1.0, 0.05, 0.4, owner="lesson"),
@@ -104,7 +105,7 @@ def snapshot(pipeline=None, lesson_params: dict | None = None) -> dict:
 
 def to_config(values: dict) -> dict:
     """configs/default.yaml 에 옮겨 적을 모양으로 나눈다."""
-    pre = {k: values[k] for k in ("clahe_clip", "clahe_tile", "gamma", "blur_threshold") if k in values}
+    pre = {k: values[k] for k in ("clahe_clip", "clahe_tile", "gamma", "blur_threshold", "dark_threshold") if k in values}
     lesson = {k: values[k] for k, t in BY_KEY.items() if t.owner == "lesson" and k in values}
     for k in list(pre) + list(lesson):
         if BY_KEY[k].integer:

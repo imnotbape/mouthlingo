@@ -55,7 +55,8 @@ def test_trackbar_panel_changes_pipeline():
     cv = FakeCV()
     panel = tuning.TrackbarPanel(pipe, cv=cv)
     assert cv.windows == [panel.WINDOW]
-    assert set(cv.bars) == {"clahe_clip", "clahe_tile", "gamma", "blur_threshold"}  # 레슨 없음
+    assert set(cv.bars) == {"clahe_clip", "clahe_tile", "gamma", "blur_threshold",
+                            "dark_threshold"}  # 레슨 없음
     clip = tuning.get_tunable("clahe_clip")
     assert cv.bars["clahe_clip"]["pos"] == clip.to_tick(pipe.clahe_clip)
     assert panel.poll() == {}
@@ -93,11 +94,39 @@ def test_pipeline_uses_tile_and_gamma():
     assert dark.mean() > plain.mean()  # 감마 1.5 → 밝아짐
 
 
+def _plain_pipeline(cfg=None):
+    pipe = Pipeline(cfg or {}, lazy=True)
+    pipe._need_analyzer = False  # 모델 없이 전처리만
+    return pipe
+
+
+def test_dark_frame_warning():
+    pipe = _plain_pipeline()
+    assert pipe.dark_threshold == 60
+    dark = pipe.process(np.full((180, 320, 3), 20, np.uint8), timestamp_ms=0)
+    bright = pipe.process(np.full((180, 320, 3), 150, np.uint8), timestamp_ms=33)
+    assert dark.dark and dark.brightness == pytest.approx(20, abs=1)
+    assert not bright.dark
+
+
+def test_dark_threshold_from_config_and_trackbar():
+    pipe = _plain_pipeline({"preprocess": {"dark_threshold": 10}})
+    frame = np.full((180, 320, 3), 20, np.uint8)
+    assert not pipe.process(frame, timestamp_ms=0).dark       # 기준 10 → 밝기 20 은 괜찮음
+    cv = FakeCV()
+    panel = tuning.TrackbarPanel(pipe, cv=cv)
+    t = tuning.get_tunable("dark_threshold")
+    cv.bars["dark_threshold"]["pos"] = t.to_tick(30)
+    assert panel.poll() == {"dark_threshold": 30}
+    assert pipe.process(frame, timestamp_ms=33).dark          # 기준 30 → 어두움
+
+
 def test_save_yaml_splits_sections(tmp_path):
     values = tuning.snapshot(Pipeline({}, lazy=True), {"hold_seconds": 0.3})
     out = tuning.save_yaml(values, tmp_path / "dev.yaml")
     doc = yaml.safe_load(out.read_text(encoding="utf-8"))
     assert doc["preprocess"]["clahe_tile"] == 8 and isinstance(doc["preprocess"]["clahe_tile"], int)
+    assert doc["preprocess"]["dark_threshold"] == 60
     assert doc["lesson"]["hold_seconds"] == pytest.approx(0.3) and doc["lesson"]["judge_enter"] == 70
 
 
