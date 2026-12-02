@@ -16,10 +16,6 @@ preprocess:
   method: none           # none | clahe | global. 밝은 방에서는 none 이 인식률 같고 더 빠름(실측 100% vs 100%, 11.5ms vs 19.1ms)
   blur_threshold: 10.0   # FFT 흐림 판정 기준
 
-scoring:
-  pass_score: 70
-  dtw_window: null
-
 # 판정 값 (python main.py --dev 개발 모드 슬라이더로 조정해 볼 수 있음)
 lesson:
   judge_enter: 70        # SoundJudge 진입 점수 (히스테리시스 위)
@@ -34,8 +30,6 @@ face:
   threshold: 75          # LBPH 거리가 이보다 크면 모르는 얼굴 → 이름으로 고르기
   samples: 30            # 프로필마다 찍는 얼굴 수
   login_timeout: 8       # 시작할 때 얼굴 인식을 기다리는 시간(초)
-
-languages: [ko, ja, en]
 
 levels:
   - {id: 1, name: 개별 소리}

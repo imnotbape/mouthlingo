@@ -45,6 +45,7 @@ if str(ROOT) not in sys.path:
 
 from mouthlingo.vision import analysis as A  # noqa: E402
 from mouthlingo.vision import preprocess as P  # noqa: E402
+from mouthlingo.vision.features import TEETH_FULL  # noqa: E402
 
 # decision.py 의 특징 순서와 같아야 한다 (data/targets.json "features")
 TARGET_FEATURES = ("opening", "width", "roundness", "teeth")
@@ -137,22 +138,24 @@ def outer_lip_circularity(landmarks: np.ndarray) -> float:
     return polygon_circularity(np.asarray(landmarks)[OUTER_LIP_CONTOUR])
 
 
-def to_target_features(raw: dict, circularity: float, neutral_width: float) -> dict:
+def to_target_features(raw: dict, neutral_width: float) -> dict:
     """LipFeatures(IOD 정규화) → decision.py 규약 [opening, width, roundness, teeth].
 
+    앱(vision.features.to_mouth_features)과 같은 식을 써서, 영상에서 뽑은 값을
+    그대로 targets.json 수정안에 쓸 수 있게 한다.
     opening   : 안쪽 입술 세로 간격 / 입 폭
     width     : 입 폭 / 무표정 기준 입 폭
-    roundness : 바깥 입술 윤곽 원형도 4πA/P²
-    teeth     : max(치아 노출 비율, 윗니-아랫입술 근접도), 0~1
-    ※ 앱(vision.features)은 roundness 를 입 안쪽 세로/가로로, teeth 를 치아 비율/0.5 로
-      계산하므로 이 스크립트 값과 조금 다르다.
+    roundness : 입 안쪽 세로 / 안쪽 가로 (0~1로 자름)
+    teeth     : max(치아 노출 비율 / TEETH_FULL, 윗니-아랫입술 근접도), 0~1
+    바깥 윤곽 원형도(circularity)는 프레임 CSV 에 참고용으로만 남긴다.
     """
     w = max(raw["width"], 1e-6)
+    teeth = max(raw["teeth_ratio"] / TEETH_FULL, raw["teeth_lip_proximity"])
     return {
         "opening": raw["opening"] / w,
         "width": raw["width"] / max(neutral_width, 1e-6),
-        "roundness": circularity,
-        "teeth": float(np.clip(max(raw["teeth_ratio"], raw["teeth_lip_proximity"]), 0.0, 1.0)),
+        "roundness": float(np.clip(raw["roundness"], 0.0, 1.0)),
+        "teeth": float(np.clip(teeth, 0.0, 1.0)),
     }
 
 
@@ -222,7 +225,7 @@ def process_video(
     for row in rows:
         if row["face"]:
             raw = {k: row[f"raw_{k}"] for k in RAW_KEYS}
-            row.update(to_target_features(raw, row["circularity"], neutral_width))
+            row.update(to_target_features(raw, neutral_width))
     return rows, neutral_width
 
 

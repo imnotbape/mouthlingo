@@ -15,7 +15,7 @@ configs/default.yaml    임계값, 카메라 번호, 레벨
 mouthlingo/
   vision/               input → preprocess → analysis → decision → output, pipeline.py가 연결 (face_id.py: 얼굴 로그인)
   learning/             언어별 소리·레벨·레슨
-  services/             gemini.py, tts.py, mic.py
+  services/             gemini.py, tts.py, mic.py (마이크 녹음 도우미, 앱 화면에서는 아직 쓰지 않음)
   storage/              SQLite
   ui/                   PySide6 화면 (프로필·얼굴 로그인, 레슨, 리포트, 설정)
 models/                 face_landmarker.task
@@ -85,7 +85,7 @@ OpenCV 창에서 트랙바로 보려면 `python main.py --cv --dev` (`s` 저장,
 
 `.env`에 `GEMINI_API_KEY`가 있으면 Gemini 코칭과 TTS를 쓰고, 없으면 오프라인 문장과 pyttsx3 음성을 씁니다.
 기록은 `data/mouthlingo.db`(SQLite, 숫자만 저장)에 남고, 리포트에서 CSV로 내보낼 수 있습니다.
-예전 OpenCV 창으로 파이프라인만 보려면 `python main.py --cv` (q로 종료).
+예전 OpenCV 창으로 파이프라인만 보려면 `python main.py --cv` (q로 종료). OpenCV 창은 X 버튼이 아니라 q 로 닫아요.
 
 ## 키 조작
 
@@ -114,7 +114,7 @@ OpenCV 창에서 트랙바로 보려면 `python main.py --cv --dev` (`s` 저장,
 
 값은 `configs/default.yaml` 의 `face` 항목(`threshold`, `samples`, `login_timeout`)에서 바꿉니다. 설정에서 얼굴 로그인을 끌 수 있습니다.
 
-**개인정보**: 얼굴 사진(`cache/faces/<프로필 id>/`)과 모델(`cache/faces/lbph.yml`)은 이 PC에만 저장되고 git에도 올라가지 않습니다. Gemini 에는 얼굴 사진을 보내지 않습니다 (코칭은 점수·틀린 곳 텍스트, 음성 평가는 녹음 소리만). **설정 › 개인정보**에서 현재 프로필의 얼굴 데이터와 입모양 등록값을 각각 지울 수 있습니다.
+**개인정보**: 얼굴 사진(`cache/faces/<프로필 id>/`)과 모델(`cache/faces/lbph.yml`)은 이 PC에만 저장되고 git에도 올라가지 않습니다. Gemini 에는 얼굴 사진을 보내지 않습니다 (코칭에는 점수와 틀린 곳 텍스트만 보냅니다). **설정 › 개인정보**에서 현재 프로필의 얼굴 데이터와 입모양 등록값을 각각 지울 수 있습니다.
 
 **한계와 윤리**: LBPH 는 질감 히스토그램만 비교하므로 사진이나 화면 속 얼굴, 닮은 가족에게 속을 수 있고(생체 감지 없음), 조명·안경·각도가 바뀌면 못 알아볼 수 있습니다. 그래서 보안 로그인이 아니라 프로필을 빨리 고르는 편의 기능으로만 쓰고, 못 알아보면 언제나 이름으로 고를 수 있게 했습니다. 얼굴은 민감한 생체정보라 동의를 받은 뒤에만 찍고, 지울 수 있게 했습니다.
 
@@ -146,7 +146,7 @@ python scripts/fetch_tatoeba.py    # Tatoeba 문장 → data/sentences.json (+ �
 
 - `data/cmudict_subset.json`: 앱에서 쓰는 영어 단어의 ARPAbet 발음.
   `mouthlingo/learning/lexicon.py`가 음소를 입모양 그룹과 `targets.json` 소리 id로 바꾸고,
-  `mouthlingo/learning/phoneme_score.py`의 `score_phonemes(user_seq, "fan")`이 Lv2 단어를 DTW로 채점한 뒤
+  `mouthlingo/learning/phoneme_score.py`의 `score_phonemes(user_seq, "fan")`이 Lv2 단어를 DTW로 채점한 뒤 (앱 레슨은 `learning/lesson.py`가 입모양 단위로 채점하고, 이 모듈은 음소 단위 분석용)
   어느 음소 구간(예: `/f/ (F)`)의 입모양이 어느 쪽으로 틀렸는지 알려 줍니다.
   t·d·n·k·g·h처럼 입술 모양이 따로 없는 음소와, 아직 목표가 없는 음소는 채점에서 빠집니다.
 - `data/sentences.json`: 한국어·일본어·영어 짧은 문장 각 30개 (번역 포함). Lv3 문항으로 `get_items(lang, 3)`에

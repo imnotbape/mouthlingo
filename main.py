@@ -71,9 +71,12 @@ def run_cv(dev: bool = False):
         cv2.destroyAllWindows()
 
 
-def enable_crash_log():
-    """네이티브 크래시(0xC0000409 등) 때 파이썬 위치를 results/logs/crash.log 에 남긴다."""
-    path = Path(__file__).resolve().parent / "results" / "logs" / "crash.log"
+CRASH_LOG = Path(__file__).resolve().parent / "results" / "logs" / "crash.log"
+
+
+def enable_crash_log(path: Path = CRASH_LOG):
+    """네이티브 크래시(0xC0000409 등) 때 파이썬 위치를 crash.log(기본 results/logs/)에 남긴다."""
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     f = open(path, "a", encoding="utf-8")
     f.write(f"{chr(10)}=== {time.strftime('%Y-%m-%d %H:%M:%S')} 실행 ==={chr(10)}")

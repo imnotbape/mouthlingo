@@ -6,7 +6,7 @@ decision.MouthFeatures 는 [opening, width, roundness, teeth] 규약을 쓴다.
 변환 규칙
     opening   = 안쪽 입술 세로 간격 / 입 폭          (LipFeatures.opening / LipFeatures.width)
     width     = 현재 입 폭 / 무표정 입 폭            (둘 다 IOD 정규화 값이라 거리와 무관)
-    roundness = 입 안쪽 세로 / 안쪽 가로 (0~1로 자름) (이·으 ≈ 0.2, 아 ≈ 0.65, 오·우 ≈ 0.9)
+    roundness = 입 안쪽 세로 / 안쪽 가로 (0~1로 자름) (이 ≈ 0.15, 으 ≈ 0.2, 아 ≈ 0.65, 오·우 ≈ 0.9)
     teeth     = max(치아 노출 비율 / TEETH_FULL, 윗니-아랫입술 근접도)  (0~1)
 
 무표정 입 폭은 '내 입모양 등록' 첫 단계(다문 입)나 레슨 시작 때 NeutralCalibration(1.5초)으로
