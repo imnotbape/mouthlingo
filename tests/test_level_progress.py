@@ -41,6 +41,19 @@ def test_two_passes_clear_level_once():
     assert r.next(t) == Phase.DONE                       # 레벨 완료는 한 번만, 문항이 없으면 끝
 
 
+def test_skip_after_clear_on_retry_shows_level_clear():
+    # 2문제 통과 뒤 결과 화면에서 '다시 하기' → 건너뛰기 해도 레벨 완료 화면은 나온다
+    r = _runner()
+    t = _pass_current(r, 0.0)
+    r.next(t)
+    t = _pass_current(r, t)
+    assert r.level_cleared
+    r.retry(t)
+    assert r.phase == Phase.PROMPT
+    assert r.skip(t) == Phase.LEVEL_CLEAR
+    assert r.next(t) != Phase.LEVEL_CLEAR                # 한 번만
+
+
 def test_pass_to_clear_setting():
     r = _runner(pass_to_clear=1)
     t = _pass_current(r, 0.0)

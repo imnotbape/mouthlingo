@@ -151,7 +151,7 @@ class LessonRunner:
     """
 
     # 아래 기본값은 테스트용. 앱은 configs/default.yaml 의 lesson 값을 넘긴다
-    # (진입 70 / 이탈 60, 유지 0.2초, 소리 최대 10초, 음절당 3초)
+    # (진입 70 / 이탈 60, 유지 0.2초, 소리 최대 10초, 음절당 3초, 레벨 통과 2문제)
     def __init__(self, items: list[Item], targets: dict[str, SoundTarget],
                  review: ReviewQueue | None = None, neutral_width: float | None = None,
                  calib_seconds: float = 1.5, prompt_seconds: float = 1.5,
@@ -372,6 +372,10 @@ class LessonRunner:
             self.remaining.remove(item_id)
         self.turns += 1
         self._judge = None
+        if self.level_cleared and not self._clear_shown:  # 통과 뒤 '다시 하기'에서 건너뛴 경우
+            self._clear_shown = True
+            self.phase = Phase.LEVEL_CLEAR
+            return self.phase
         self._next_item(now)
         return self.phase
 
