@@ -20,6 +20,13 @@ def app():
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
 
+def register_all(ctx, neutral=0.55):
+    """입모양 7개 + 무표정 입 폭을 등록한 상태로 만든다 (레슨을 바로 시작할 수 있음)."""
+    from mouthlingo.learning.personal import SHAPES
+    ctx.set_mouth_shapes({s.key: {"mean": [0.3, 1.0, 0.3, 0.1], "std": [0.02] * 4} for s in SHAPES})
+    ctx.set_neutral_width(neutral)
+
+
 def test_main_window_runs_lesson(app, tmp_path, monkeypatch):
     from mouthlingo.ui import lesson_page
     from mouthlingo.ui.main_window import MainWindow
@@ -50,8 +57,8 @@ def test_main_window_runs_lesson(app, tmp_path, monkeypatch):
     assert page.runner is not None and page.runner.current is not None  # 등록 끝나면 바로 레슨
     page.stop_lesson()
     page.start_registration()
-    page.stop_lesson()  # 건너뛰기 → 기존 등록값 유지
-    assert page.reg is None and ctx.has_mouth_shapes()
+    page.stop_lesson()  # 다시 등록하다 취소 → 기존 등록값 유지
+    assert page.reg is None and ctx.registration_done() and page.runner is None
 
     win.report.refresh()
     win.settings_page.refresh()
@@ -70,7 +77,7 @@ def test_dev_panel_sliders_change_pipeline_and_lesson(app, tmp_path, monkeypatch
     ctx = AppContext(load_config(), db_path=":memory:", settings_path=tmp_path / "s.json")
     pts = make_landmarks(open_px=5, inner_width_px=120)
     pipe = Pipeline(ctx.config, analyzer=LipAnalyzer(landmarker=FakeLandmarker(pts)))
-    ctx.set_mouth_shapes({"a": {"mean": [0.3, 1.0, 0.3, 0.1], "std": [0.02] * 4}})
+    register_all(ctx)
     win = MainWindow(ctx, start_camera=False, pipeline=pipe, dev=True)
     panel = win.dev_panel
     assert not win.dev_dock.isHidden()
@@ -130,8 +137,7 @@ def test_attempt_starts_after_audio_ends(app, tmp_path, monkeypatch):
     monkeypatch.setattr(lesson_page, "speak_async", lambda *a, on_done=None, **k: finish.append(on_done) or True)
     monkeypatch.setattr(lesson_page.gemini, "is_available", lambda: False)
     ctx = AppContext(load_config(), db_path=":memory:", settings_path=tmp_path / "s.json")
-    ctx.set_neutral_width(0.55)
-    ctx.set_mouth_shapes({"a": {"mean": [0.3, 1.0, 0.3, 0.1], "std": [0.02] * 4}})
+    register_all(ctx)
     pts = make_landmarks(open_px=5, inner_width_px=120)
     pipe = Pipeline(ctx.config, analyzer=LipAnalyzer(landmarker=FakeLandmarker(pts)))
     win = MainWindow(ctx, start_camera=False, pipeline=pipe)
@@ -147,5 +153,49 @@ def test_attempt_starts_after_audio_ends(app, tmp_path, monkeypatch):
     r._t0 -= r.after_audio_seconds
     page.on_frame(QImage(8, 8, QImage.Format.Format_RGB888), pipe.process(_mouth_frame(pts), timestamp_ms=33), 30.0)
     assert r.phase == Phase.ATTEMPT
+    page.stop_lesson()
+    win.close()
+
+
+def test_registration_is_required_before_lesson(app, tmp_path, monkeypatch):
+    from mouthlingo import storage
+    from mouthlingo.ui import lesson_page
+    from mouthlingo.ui.main_window import LESSON_TAB, PROFILE_TAB, MainWindow
+
+    monkeypatch.setattr(lesson_page, "speak_async", lambda *a, **k: True)
+    monkeypatch.setattr(lesson_page.gemini, "is_available", lambda: False)
+    ctx = AppContext(load_config(), db_path=":memory:", settings_path=tmp_path / "s.json")
+    pts = make_landmarks(open_px=5, inner_width_px=120)
+    pipe = Pipeline(ctx.config, analyzer=LipAnalyzer(landmarker=FakeLandmarker(pts)))
+    win = MainWindow(ctx, start_camera=False, pipeline=pipe)
+    page = win.lesson
+    # 등록 안 한 프로필로 레슨 화면에 들어오면 등록부터 시작
+    assert not ctx.registration_done()
+    assert page.reg is not None and page.runner is None
+    assert page.start_btn.text() == "입모양 등록하고 시작" and page.stop_btn.text() == "등록 취소"
+    # 취소해도 레슨은 시작되지 않는다
+    page.stop_lesson()
+    assert page.reg is None and page.runner is None and "등록을 마쳐야" in page.phase_label.text()
+    page.start_lesson()
+    assert page.reg is not None and page.runner is None
+    page.stop_lesson()
+    # 입모양 일부만 있으면 아직 미등록
+    ctx.set_mouth_shapes({"a": {"mean": [0.3, 1.0, 0.3, 0.1], "std": [0.02] * 4}})
+    assert not ctx.registration_done()
+    win.settings_page.refresh()
+    assert "1개만 등록됨" in win.settings_page.shapes.text()  # 일부만 있으면 레슨이 막혀 있다고 알려 줌
+    # 등록한 프로필은 바로 레슨
+    register_all(ctx)
+    page.start_lesson()
+    assert page.reg is None and page.runner is not None
+    page.stop_lesson()
+    # 다른(새) 프로필로 바꾸면 레슨 화면에서 다시 등록부터
+    other = storage.create_user(ctx.conn, "새 사람")
+    ctx.set_user(other)
+    win.nav.setCurrentRow(PROFILE_TAB)
+    win.profile.user_changed.emit()
+    assert page.reg is None
+    win.nav.setCurrentRow(LESSON_TAB)
+    assert page.reg is not None and page.runner is None
     page.stop_lesson()
     win.close()

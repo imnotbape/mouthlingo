@@ -494,10 +494,14 @@ class SettingsPage(QWidget):
                 box.setValue(float(val))
                 box.blockSignals(False)
         v = self.ctx.neutral_width()
-        self.neutral.setText(f"{v:.3f}" if v else "보정 전 (레슨 시작 때 잽니다)")
+        self.neutral.setText(f"{v:.3f}" if v else "보정 전 (입모양 등록 첫 단계나 레슨 시작 때 잽니다)")
         n = len(self.ctx.mouth_shapes())
-        self.shapes.setText(f"{n}개 등록됨 (내 얼굴 기준으로 채점)" if n
-                            else "등록 전 (첫 레슨 때 등록, 기본 입모양으로 채점)")
+        if self.ctx.registration_done():
+            self.shapes.setText(f"{n}개 등록됨 (내 얼굴 기준으로 채점)")
+        elif n:
+            self.shapes.setText(f"{n}개만 등록됨 (다시 등록해야 레슨을 시작할 수 있어요)")
+        else:
+            self.shapes.setText("등록 전 (레슨 전에 꼭 등록해야 해요)")
         nf = self.ctx.face_count()
         self.face_info.setText(f"{self.ctx.user.name}: {nf}장 저장됨" if nf
                                else f"{self.ctx.user.name}: 없음")

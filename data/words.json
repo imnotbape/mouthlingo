@@ -1,7 +1,35 @@
 {
-  "_설명": "단어 모드 viseme 시퀀스. key는 반드시 맞아야 하는 핵심 viseme(시퀀스 안의 위치, 0부터).",
+  "_설명": "Lv2 단어 문항과 단어 모드 viseme 시퀀스. key는 반드시 맞아야 하는 핵심 viseme(시퀀스 안의 위치, 0부터). 영어 단어의 reading·visemes·key는 CMU 발음사전(lexicon.plan_word)으로 만든 값이며, 앱도 실행할 때 같은 방법으로 다시 만든다. id 는 앱 문항 id(학습 기록·복습에 쓰임), pair 는 최소 대립쌍 상대 문항 id.",
   "words": {
+    "ko:오이": {
+      "id": "ko-w-oi",
+      "reading": "oi",
+      "visemes": [
+        "ko:o",
+        "ko:i"
+      ],
+      "key": [
+        0
+      ],
+      "hint": "둥글게 → 옆으로",
+      "pair": "ko-w-eoi"
+    },
+    "ko:어이": {
+      "id": "ko-w-eoi",
+      "reading": "eoi",
+      "visemes": [
+        "ko:eo",
+        "ko:i"
+      ],
+      "key": [
+        0
+      ],
+      "hint": "중립 → 옆으로",
+      "pair": "ko-w-oi"
+    },
     "ko:아이": {
+      "id": "ko-w-ai",
+      "reading": "ai",
       "visemes": [
         "ko:a",
         "ko:i"
@@ -9,18 +37,24 @@
       "key": [
         0,
         1
-      ]
+      ],
+      "hint": "크게 → 옆으로"
     },
-    "ko:오이": {
+    "ko:아우": {
+      "id": "ko-w-au",
+      "reading": "au",
       "visemes": [
-        "ko:o",
-        "ko:i"
+        "ko:a",
+        "ko:u"
       ],
       "key": [
-        0
-      ]
+        1
+      ],
+      "hint": "크게 → 입술을 내밀어요"
     },
     "ko:우유": {
+      "id": "ko-w-uyu",
+      "reading": "uyu",
       "visemes": [
         "ko:u",
         "ko:i",
@@ -29,57 +63,206 @@
       "key": [
         0,
         2
-      ]
+      ],
+      "hint": "두 번 모두 입술을 내밀어요"
     },
-    "ko:아우": {
+    "ko:이마": {
+      "id": "ko-w-ima",
+      "reading": "ima",
       "visemes": [
-        "ko:a",
-        "ko:u"
+        "ko:i",
+        "ko:m",
+        "ko:a"
       ],
       "key": [
         1
-      ]
+      ],
+      "hint": "ㅁ에서 입술을 꼭 붙여요"
+    },
+    "ko:바다": {
+      "id": "ko-w-bada",
+      "reading": "bada",
+      "visemes": [
+        "ko:m",
+        "ko:a"
+      ],
+      "key": [
+        0
+      ],
+      "hint": "ㅂ에서 입술을 붙였다 떼요"
+    },
+    "ko:모자": {
+      "id": "ko-w-moja",
+      "reading": "moja",
+      "visemes": [
+        "ko:m",
+        "ko:o",
+        "ko:a"
+      ],
+      "key": [
+        0,
+        1
+      ],
+      "hint": "ㅁ → 둥글게 → 크게"
     },
     "ja:あい": {
+      "id": "ja-w-ai",
+      "reading": "ai",
       "visemes": [
         "ja:a",
         "ja:i"
       ],
       "key": [
         0
-      ]
-    },
-    "ja:うえ": {
-      "visemes": [
-        "ja:u",
-        "ja:e"
       ],
-      "key": [
-        0
-      ]
+      "hint": "크게 → 옆으로"
     },
     "ja:あお": {
+      "id": "ja-w-ao",
+      "reading": "ao",
       "visemes": [
         "ja:a",
         "ja:o"
       ],
       "key": [
         1
-      ]
+      ],
+      "hint": "크게 → 가볍게 둥글게"
     },
-    "en:five": {
+    "ja:あおい": {
+      "id": "ja-w-aoi",
+      "reading": "aoi",
       "visemes": [
-        "en:f",
-        "en:aa",
-        "en:i",
-        "en:v"
+        "ja:a",
+        "ja:o",
+        "ja:i"
       ],
       "key": [
-        0,
-        3
-      ]
+        1
+      ],
+      "hint": "크게 → 둥글게 → 옆으로"
+    },
+    "ja:うえ": {
+      "id": "ja-w-ue",
+      "reading": "ue",
+      "visemes": [
+        "ja:u",
+        "ja:e"
+      ],
+      "key": [
+        0
+      ],
+      "hint": "う는 입술을 내밀지 않아요",
+      "pair": "ja-w-ie"
+    },
+    "ja:いえ": {
+      "id": "ja-w-ie",
+      "reading": "ie",
+      "visemes": [
+        "ja:i",
+        "ja:e"
+      ],
+      "key": [
+        0
+      ],
+      "hint": "い → え 턱만 조금 내려요",
+      "pair": "ja-w-ue"
+    },
+    "ja:おおい": {
+      "id": "ja-w-ooi",
+      "reading": "ooi",
+      "visemes": [
+        "ja:o",
+        "ja:i"
+      ],
+      "key": [
+        0
+      ],
+      "hint": "お를 길게 유지해요"
+    },
+    "en:fan": {
+      "id": "en-w-fan",
+      "reading": "/fæn/",
+      "visemes": [
+        "en:f",
+        "en:ae"
+      ],
+      "key": [
+        0
+      ],
+      "hint": "f에서 윗니가 보여야 해요",
+      "pair": "en-w-pan"
+    },
+    "en:pan": {
+      "id": "en-w-pan",
+      "reading": "/pæn/",
+      "visemes": [
+        "en:p",
+        "en:ae"
+      ],
+      "key": [
+        0
+      ],
+      "hint": "p에서 입술을 완전히 붙여요",
+      "pair": "en-w-fan"
+    },
+    "en:think": {
+      "id": "en-w-think",
+      "reading": "/θɪŋk/",
+      "visemes": [
+        "en:th",
+        "en:ih"
+      ],
+      "key": [
+        0
+      ],
+      "hint": "th에서 혀가 보여야 해요",
+      "pair": "en-w-sink"
+    },
+    "en:sink": {
+      "id": "en-w-sink",
+      "reading": "/sɪŋk/",
+      "visemes": [
+        "en:s",
+        "en:ih"
+      ],
+      "key": [
+        0
+      ],
+      "hint": "혀를 내밀지 않아요",
+      "pair": "en-w-think"
+    },
+    "en:light": {
+      "id": "en-w-light",
+      "reading": "/laɪt/",
+      "visemes": [
+        "en:l",
+        "en:aa",
+        "en:i"
+      ],
+      "key": [
+        0
+      ],
+      "hint": "l은 입을 벌린 채 시작",
+      "pair": "en-w-right"
+    },
+    "en:right": {
+      "id": "en-w-right",
+      "reading": "/ɹaɪt/",
+      "visemes": [
+        "en:r",
+        "en:aa",
+        "en:i"
+      ],
+      "key": [
+        0
+      ],
+      "hint": "r은 입술을 오므리고 시작",
+      "pair": "en-w-light"
     },
     "en:very": {
+      "id": "en-w-very",
+      "reading": "/vɛɹi/",
       "visemes": [
         "en:v",
         "en:e",
@@ -89,61 +272,78 @@
       "key": [
         0,
         2
-      ]
+      ],
+      "hint": "v에서 윗니를 입술에",
+      "pair": "en-w-berry"
+    },
+    "en:berry": {
+      "id": "en-w-berry",
+      "reading": "/bɛɹi/",
+      "visemes": [
+        "en:b",
+        "en:e",
+        "en:r",
+        "en:i"
+      ],
+      "key": [
+        0,
+        2
+      ],
+      "hint": "b에서 입술을 붙여요",
+      "pair": "en-w-very"
+    },
+    "en:five": {
+      "id": "en-w-five",
+      "reading": "/faɪv/",
+      "visemes": [
+        "en:f",
+        "en:aa",
+        "en:i",
+        "en:v"
+      ],
+      "key": [
+        0,
+        3
+      ],
+      "hint": "f와 v 모두 윗니를 아랫입술에"
     },
     "en:we": {
+      "id": "en-w-we",
+      "reading": "/wi/",
       "visemes": [
         "en:w",
         "en:i"
       ],
       "key": [
         0
-      ]
-    },
-    "en:think": {
-      "visemes": [
-        "en:th",
-        "en:ih"
       ],
-      "key": [
-        0
-      ]
-    },
-    "en:light": {
-      "visemes": [
-        "en:l",
-        "en:aa",
-        "en:i"
-      ],
-      "key": [
-        0
-      ]
-    },
-    "en:right": {
-      "visemes": [
-        "en:r",
-        "en:aa",
-        "en:i"
-      ],
-      "key": [
-        0
-      ]
+      "hint": "w에서 입술을 동그랗게 내밀어요"
     },
     "en:bat": {
+      "id": "en-w-bat",
+      "reading": "/bæt/",
       "visemes": [
+        "en:b",
         "en:ae"
       ],
       "key": [
         0
-      ]
+      ],
+      "hint": "æ는 입을 크고 넓게 벌려요",
+      "pair": "en-w-bet"
     },
     "en:bet": {
+      "id": "en-w-bet",
+      "reading": "/bɛt/",
       "visemes": [
+        "en:b",
         "en:e"
       ],
       "key": [
         0
-      ]
+      ],
+      "hint": "e는 æ보다 덜 벌려요",
+      "pair": "en-w-bat"
     }
   }
 }

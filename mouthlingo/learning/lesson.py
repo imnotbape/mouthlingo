@@ -6,14 +6,20 @@ UI는 프레임마다 feed() 를 부르고, phase 와 반환된 이벤트를 보
 레벨별 채점
     Lv1 개별 소리 : SoundJudge(히스테리시스 + hold_seconds 초 유지)로 실시간 판정.
                     유지 시간은 실제 FPS 로 프레임 수로 바꿔 쓴다 (FPS 가 낮아도 같은 0.2초).
-                    통과하면 바로 끝, sound_timeout 초가 지나면 그동안 최고 점수로 끝.
+                    통과하면 바로 끝. sound_timeout 초가 지나면 그동안 최고 점수로 끝내되,
+                    핵심 입모양까지 맞춰 유지하지 못한 것이므로 최대 69점(아쉬움)으로 제한한다.
     Lv2 단어 / Lv3 문장 : 음절 수 × seconds_per_syllable 초 동안 특징을 모은 뒤 score_word(DTW).
                     핵심 입모양(예: f 의 치아)을 하나라도 놓치면 점수가 높아도 최대 69점(아쉬움).
                     그 시간을 viseme 수로 나눠 화면 가이드가 차례로 넘어간다.
+                    Lv2 단어는 data/words.json 의 핵심 위치만 핵심으로 본다 (문장은 모든 위치).
+                    영어 단어는 CMU 사전 음소 단위로 채점해(phoneme_score) "/f/ (F) 구간: ..."처럼
+                    어느 음소 구간을 어떻게 고칠지 알려 준다.
                     같은 시계열의 입 벌림으로 FFT 리듬 점수(vision.rhythm)도 따로 낸다.
+    흐린 프레임(blurry=True) : 채점하지 않고 건너뛴다. Lv1 유지 시간은 끊지도 늘리지도 않는다.
 
 문항의 입모양 이름(open, spread, round ...)은 VISEME_SOUNDS 로 data/targets.json 의
-소리 id(ko:a, en:f ...)에 대응시킨다. Lv1 문항은 ITEM_SOUNDS 로 더 정확한 소리를 고른다.
+소리 id(ko:a, en:f ...)에 대응시킨다. Lv1 문항은 ITEM_SOUNDS 로 더 정확한 소리를 고르고,
+Lv2 단어는 문항에 담긴 소리 순서(Item.sounds, words.json · 영어는 CMU 사전)를 그대로 쓴다.
 """
 from __future__ import annotations
 
@@ -26,9 +32,10 @@ import numpy as np
 from mouthlingo.learning.coaching import Coaching, HintTracker, coach_sound, coach_word
 from mouthlingo.learning.items import Item
 from mouthlingo.learning.levels import Grade, Level, grade_score
+from mouthlingo.learning.phoneme_score import PhonemeWordScore, score_phonemes
 from mouthlingo.learning.review import ReviewQueue
 from mouthlingo.vision.decision import (
-    FEATURE_NAMES, MouthFeatures, SoundJudge, SoundTarget, score_sound, score_word,
+    FEATURE_NAMES, MouthFeatures, SoundJudge, SoundScore, SoundTarget, score_sound, score_word,
 )
 from mouthlingo.vision.features import NeutralCalibration
 from mouthlingo.vision.rhythm import RhythmScore, score_rhythm
@@ -59,7 +66,9 @@ ITEM_SOUNDS = {
 
 def item_sounds(item: Item, targets: dict[str, SoundTarget]) -> list[str]:
     """문항의 목표 소리 id 목록. 대응이 없으면 KeyError."""
-    if item.level == Level.SOUND and item.id in ITEM_SOUNDS:
+    if item.sounds:  # Lv2 단어: words.json(영어는 CMU 사전)으로 정한 소리 순서
+        sounds = list(item.sounds)
+    elif item.level == Level.SOUND and item.id in ITEM_SOUNDS:
         sounds = [ITEM_SOUNDS[item.id]]
     else:
         table = VISEME_SOUNDS[item.language]
@@ -182,6 +191,8 @@ class LessonRunner:
         self._best = 0.0
         self._seq: list[MouthFeatures] = []
         self._seq_t: list[float] = []  # _seq 각 프레임의 시도 시작 후 시각 (리듬 FFT 용)
+        self._key_miss: str | None = None  # Lv1: 점수는 통과선인데 핵심 입모양이 틀린 특징
+        self._last_raw: SoundScore | None = None  # Lv1: 마지막으로 채점한 프레임 (흐린 채 시간이 끝날 때 씀)
         # 연습 중 한 줄 코칭 힌트 (UI 가 ATTEMPT 동안 보여 줌)
         self.live_hint = ""
         self._hint = HintTracker()
@@ -287,6 +298,8 @@ class LessonRunner:
         self._best = 0.0
         self._seq = []
         self._seq_t = []
+        self._key_miss = None
+        self._last_raw = SoundScore(0.0, "retry", False, np.full(len(FEATURE_NAMES), np.inf), "opening")
         self._judge = None
         self._hint.reset()
         self.live_hint = ""
@@ -317,9 +330,11 @@ class LessonRunner:
         if self.phase == Phase.PROMPT:
             self._begin_attempt(now)
 
-    def feed(self, lip, mouth: MouthFeatures | None, now: float) -> str | None:
+    def feed(self, lip, mouth: MouthFeatures | None, now: float,
+             blurry: bool = False) -> str | None:
         """프레임 하나를 넣는다. 상태가 바뀌면 이벤트 이름을 돌려준다.
 
+        blurry: 흐림 검사(FFT)에서 흐리다고 나온 프레임. 입모양을 믿을 수 없어 채점하지 않고 건너뛴다.
         이벤트: "calibrated", "attempt", "result"
         """
         # 프레임 간격을 EMA 로 재서 hold_seconds 를 프레임 수로 바꿀 때 쓴다
@@ -344,7 +359,16 @@ class LessonRunner:
             return None
 
         elapsed = now - self._t0
-        self.live_hint = self._hint.update(mouth, self.targets[self.sounds[self.current_index(now)]])
+        self.live_hint = self._hint.update(None if blurry else mouth,
+                                           self.targets[self.sounds[self.current_index(now)]])
+        if blurry:  # 흐린 프레임은 입모양을 믿을 수 없어 건너뛴다 (판정 상태·유지 시간은 그대로)
+            if elapsed >= self.attempt_duration():
+                if self.is_word:
+                    self._finish_word()
+                else:
+                    self._finish_sound(passed=False, raw=self._last_raw)
+                return "result"
+            return None
         if self.is_word:
             if mouth is not None:
                 self._seq.append(mouth)
@@ -358,6 +382,10 @@ class LessonRunner:
             self._seq.append(mouth)
         self._judge.hold_frames = self.hold_frames_now()
         state = self._judge.update(mouth)
+        self._last_raw = state.raw
+        if mouth is not None and state.state == "holding" and not state.raw.key_ok:
+            key = self._judge.target.key_index
+            self._key_miss = FEATURE_NAMES[key[int(np.argmax(state.raw.z[key]))]]
         self.live_score = state.score
         self.hold_progress = state.progress
         if state.state == "holding" or state.state == "passed":
@@ -387,16 +415,36 @@ class LessonRunner:
         self.phase = Phase.RESULT
 
     def _finish_sound(self, passed: bool, raw) -> None:
-        score = max(self._best, 70.0) if passed else self._best  # 통과하면 최소 70점
+        # 통과하면 최소 70점. 시간이 끝났으면 유지하지 못한 것이므로 점수가 높아도 통과선(70) 아래
+        # (예: f 에서 치아만 빼고 나머지를 맞추면 점수는 80점대지만 통과가 아님)
+        score = max(self._best, 70.0) if passed else min(self._best, 69.0)
+        target = self.targets[self.sounds[0]]
         wrong = None
-        if not passed and np.all(np.isfinite(raw.z)):
+        if not passed and self._key_miss is not None:
+            wrong = FEATURE_LABELS[self._key_miss]
+        elif not passed and np.all(np.isfinite(raw.z)):
             wrong = FEATURE_LABELS[raw.worst_feature]
         elif not passed:
             wrong = "얼굴 인식"
-        coaching = coach_sound(self._seq, self.targets[self.sounds[0]], passed)
+        detail = "핵심 입모양 유지 성공" if passed else "시간 안에 입모양을 유지하지 못함"
+        if not passed and self._key_miss is not None:
+            detail += f"\n핵심 입모양을 놓쳤어요: {target.label} ({FEATURE_LABELS[self._key_miss]})"
+        coaching = coach_sound(self._seq, target, passed)
         self._record(score, wrong, {"z": np.round(raw.z, 3).tolist()} if np.all(np.isfinite(raw.z)) else {},
-                     "핵심 입모양 유지 성공" if passed else "시간 안에 입모양을 유지하지 못함",
-                     coaching=coaching)
+                     detail, coaching=coaching)
+
+    def _score_phonemes(self, seq: np.ndarray) -> PhonemeWordScore | None:
+        """영어 Lv2 단어면 CMU 음소 구간별로 채점한다. 아니면(또는 음소 계획이 화면 가이드와 다르면) None."""
+        item = self.current
+        if item.language != "en" or item.level != Level.WORD:
+            return None
+        try:
+            res = score_phonemes(seq, item.text, self.targets, lexicon=_cached_lexicon())
+        except (KeyError, ValueError):  # 사전에 없는 단어 등 → 일반 DTW 채점
+            return None
+        if res.plan.visemes != self.sounds or res.plan.key != list(item.key or []):
+            return None
+        return res
 
     def _finish_word(self) -> None:
         if len(self._seq) < max(5, len(self.sounds)):
@@ -404,18 +452,31 @@ class LessonRunner:
                          "얼굴이 충분히 보이지 않았어요")
             return
         seq = np.array([f.to_array() for f in self._seq])
-        key = [i for i in range(len(self.sounds))]
-        ws = score_word(seq, self.sounds, self.targets, key=key, word=self.current.id)
+        item = self.current
+        key = list(item.key) if item.key is not None else list(range(len(self.sounds)))
+        phon = self._score_phonemes(seq)
+        if phon is not None:  # 영어 단어: CMU 음소 구간별 채점
+            ws = phon.word_score
+            labels = [fb.label for fb in phon.feedback]
+        else:
+            ws = score_word(seq, self.sounds, self.targets, key=key, word=item.id)
+            labels = [s.label for s in ws.segments]
         worst = ws.worst_segment
-        wrong = worst.label if worst is not None and (not ws.passed or worst.score < 70) else None
+        wrong = None
+        if phon is not None and phon.worst is not None:
+            wrong = phon.worst.label
+        elif worst is not None and (not ws.passed or worst.score < 70):
+            wrong = worst.label
         score = ws.score
         if not ws.key_ok:  # 핵심 입모양을 놓치면 점수가 높아도 통과선(70) 아래, 최대 "아쉬움"
             score = min(score, 69.0)
         feats = {"frames": len(seq), "mean": seq.mean(axis=0).round(4).tolist(),
                  "segments": [round(s.score, 1) for s in ws.segments]}
-        detail = " / ".join(f"{s.label} {s.score:.0f}" for s in ws.segments)
+        detail = " / ".join(f"{lb} {s.score:.0f}" for lb, s in zip(labels, ws.segments))
+        if phon is not None and phon.worst is not None:
+            detail += f"\n{phon.worst.message}"
         if not ws.key_ok:
-            missed = ", ".join(s.label for s in ws.segments if s.key and not s.key_ok)
+            missed = ", ".join(lb for lb, s in zip(labels, ws.segments) if s.key and not s.key_ok)
             detail += f"\n핵심 입모양을 놓쳤어요: {missed}"
         rhythm = score_rhythm(self._seq_t, seq[:, 0], self.sounds, self.targets,
                               self.viseme_seconds, self.attempt_duration())
@@ -423,6 +484,17 @@ class LessonRunner:
             feats["rhythm"] = rhythm.to_dict()
             detail += "\n" + rhythm.summary()
         self._record(score, wrong, feats, detail, rhythm, coach_word(seq, ws, self.targets))
+
+
+_LEXICON = None  # CMU 사전 (처음 영어 단어를 채점할 때 한 번만 읽음)
+
+
+def _cached_lexicon():
+    global _LEXICON
+    if _LEXICON is None:
+        from mouthlingo.learning.lexicon import Lexicon
+        _LEXICON = Lexicon.default()
+    return _LEXICON
 
 
 def summarize_live(mouth: MouthFeatures | None, target: SoundTarget) -> float:

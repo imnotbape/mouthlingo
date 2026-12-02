@@ -15,7 +15,7 @@ FPS = 1000 / (세 단계 합 평균) 이며, 카메라 입력일 때는 읽기(c
     full : 개선 전. 매 프레임 원본 해상도(1280×720)에 CLAHE 와 FFT 흐림 검사.
     fast : 개선 후 = 앱(vision.pipeline)과 같은 방식. 조명 보정은 설정값(기본 none),
            FFT 흐림 검사는 320×180 으로 줄인 흑백 영상에서 10 프레임마다, 밝기 통계도 줄인 영상에서.
-           흐림 임계값(blur_threshold 10)은 원래 320×180 기준이라 판정은 앱과 같다.
+           흐림 임계값(blur_threshold 5)은 320×180 기준이라 판정은 앱과 같다.
 """
 from __future__ import annotations
 

@@ -56,7 +56,8 @@ def test_minimal_pairs_english_words():
     pairs = {frozenset((a.text, b.text)) for a, b in minimal_pairs("en", Level.WORD)}
     assert frozenset(("fan", "pan")) in pairs
     assert frozenset(("light", "right")) in pairs
-    assert len(pairs) == 4
+    assert frozenset(("bat", "bet")) in pairs
+    assert len(pairs) == 5
 
 
 def test_minimal_pairs_skip_cross_language():

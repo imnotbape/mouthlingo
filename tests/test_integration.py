@@ -1,4 +1,6 @@
 """통합 테스트: 특징 변환, 무표정 보정, 파이프라인, 레슨 진행기 (카메라·모델 불필요)."""
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -7,7 +9,8 @@ from mouthlingo.learning.items import all_items
 from mouthlingo.learning.lesson import LessonRunner, Phase, item_sounds
 from mouthlingo.learning.levels import Grade
 from mouthlingo.vision.analysis import LipAnalyzer, LipFeatures
-from mouthlingo.vision.decision import MouthFeatures, load_targets
+from mouthlingo.learning.lexicon import Lexicon, plan_word
+from mouthlingo.vision.decision import MouthFeatures, load_targets, load_words
 from mouthlingo.vision.features import NeutralCalibration, to_mouth_features
 from mouthlingo.vision.pipeline import Pipeline
 from tests.test_analysis import FakeLandmarker, _mouth_frame, make_landmarks
@@ -118,6 +121,81 @@ def test_lesson_sound_timeout_fails_and_requeues():
     assert "ko-s-u" in r.review
 
 
+def _sound_runner(item_id, timeout=1.0):
+    r = LessonRunner([get_item(item_id)], TARGETS, ReviewQueue(gap=0), neutral_width=0.55,
+                     prompt_seconds=0.1, sound_timeout=timeout, hold_seconds=0.2)
+    r.start(0.0)
+    return r
+
+
+def test_lesson_sound_key_miss_never_passes_on_timeout():
+    # f 에서 치아만 빼고 나머지는 딱 맞음 → 점수는 80점이지만 핵심 입모양을 놓쳤으니 통과가 아님
+    x = TARGETS["en:f"].mean.copy()
+    x[3] -= 1.33 * TARGETS["en:f"].tol[3]
+    r = _sound_runner("en-s-f")
+    _run_until(r, lambda rr, _t: MouthFeatures.from_array(x), 0.0)
+    res = r.last_result
+    assert res.score < 70 and res.grade == Grade.ALMOST
+    assert res.wrong_segment == "치아·아랫입술"
+    assert "핵심 입모양을 놓쳤어요" in res.detail
+    assert "en-s-f" in r.review  # 통과로 치지 않으니 복습에 다시 나온다
+
+
+def test_lesson_sound_key_ok_still_passes():
+    r = _sound_runner("en-s-f")
+    _run_until(r, lambda rr, _t: _target_mouth("en:f"), 0.0)
+    assert r.last_result.grade == Grade.PASS and "놓쳤어요" not in r.last_result.detail
+
+
+def _run_blurry(runner, mouth_fn, t, blurry_fn, dt=1 / 30, limit=20.0):
+    end = t + limit
+    while runner.phase != Phase.RESULT and t < end:
+        runner.feed(lip(), mouth_fn(runner, t), t, blurry=blurry_fn(t))
+        t += dt
+    return t
+
+
+def test_blurry_frames_are_not_scored_sound():
+    # 입모양은 정답이어도 화면이 계속 흐리면 채점하지 않는다
+    r = _sound_runner("ko-s-a")
+    _run_blurry(r, lambda rr, _t: _target_mouth("ko:a"), 0.0, lambda _t: True)
+    res = r.last_result
+    assert res.grade != Grade.PASS and res.score < 70
+    assert res.wrong_segment == "얼굴 인식"
+
+
+def test_blurry_frames_are_skipped_then_scoring_resumes():
+    # 처음 0.5초만 흐리고 그 뒤 선명해지면 정상적으로 통과
+    r = _sound_runner("ko-s-a", timeout=3.0)
+    _run_blurry(r, lambda rr, _t: _target_mouth("ko:a"), 0.0, lambda t: t < 0.6)
+    assert r.last_result.grade == Grade.PASS
+
+
+def test_blurry_frames_do_not_reset_hold():
+    # 흐림 판정이 한 프레임 걸러 깜빡여도 선명한 프레임만으로 유지 시간이 쌓여 통과한다
+    r = _sound_runner("ko-s-a", timeout=3.0)
+    _run_blurry(r, lambda rr, _t: _target_mouth("ko:a"), 0.0, lambda t: int(t * 30) % 2 == 0)
+    assert r.last_result.grade == Grade.PASS
+
+
+def test_blur_threshold_fits_webcam():
+    # 노트북 웹캠의 선명한 프레임 흐림 점수가 5.3~11.1 이라 기준은 그보다 낮아야 한다
+    import yaml
+    from mouthlingo.vision.preprocess import DEFAULT_BLUR_THRESHOLD
+    from mouthlingo.vision.tuning import get_tunable
+    cfg = yaml.safe_load(open(Path(__file__).resolve().parents[1] / "configs" / "default.yaml", encoding="utf-8"))
+    assert cfg["preprocess"]["blur_threshold"] == DEFAULT_BLUR_THRESHOLD == get_tunable("blur_threshold").default
+    assert DEFAULT_BLUR_THRESHOLD < 5.3
+    assert Pipeline({}, analyzer=LipAnalyzer(landmarker=FakeLandmarker(None))).blur_threshold == DEFAULT_BLUR_THRESHOLD
+
+
+def test_blurry_frames_are_not_collected_for_words():
+    r = _word_runner("en-w-fan")
+    _run_blurry(r, _follow(), 0.0, lambda _t: True)
+    res = r.last_result
+    assert res.score == 0 and res.wrong_segment == "얼굴 인식"
+
+
 def test_lesson_word_dtw():
     item = get_item("ko-w-oi")  # round → spread
     r = LessonRunner([item], TARGETS, neutral_width=0.55, prompt_seconds=0.1,
@@ -161,7 +239,7 @@ def test_lesson_word_key_miss_caps_at_almost():
     _run_until(r, _follow(break_sound="en:f"), 0.0)
     res = r.last_result
     assert res.score < 70 and res.grade != Grade.PASS
-    assert res.wrong_segment == TARGETS["en:f"].label
+    assert res.wrong_segment == "/f/ (F)"  # 영어 단어는 CMU 음소 구간으로 알려 준다
     assert "핵심 입모양" in res.detail
     assert "en-w-fan" in r.review  # 통과로 치지 않으니 복습에 다시 나온다
 
@@ -176,6 +254,40 @@ def test_lesson_word_key_ok_still_passes():
     r = _word_runner("en-w-fan")
     _run_until(r, _follow(), 0.0)
     assert r.last_result.grade == Grade.PASS and "핵심 입모양" not in r.last_result.detail
+
+
+def test_word_items_come_from_words_json():
+    words = load_words()
+    ids = {w["id"] for w in words.values()}
+    for lang in ("ko", "ja", "en"):
+        for it in get_items(lang, 2):
+            assert it.id in ids and it.sounds and it.key is not None
+    assert {it.id for lang in ("ko", "ja", "en") for it in get_items(lang, 2)} == ids
+
+
+def test_english_words_use_cmu_dictionary():
+    lex = Lexicon.default()
+    for it in get_items("en", 2):
+        plan = plan_word(it.text, lex, available=TARGETS.keys())
+        assert list(it.sounds) == plan.visemes and list(it.key) == plan.key
+        assert it.reading == plan.ipa
+    assert get_item("en-w-fan").sounds == ("en:f", "en:ae")  # F AE N, n 은 채점 안 함
+
+
+def test_english_word_result_names_phoneme_segment():
+    r = _word_runner("en-w-very")
+    _run_until(r, _follow(break_sound="en:r"), 0.0)
+    res = r.last_result
+    assert res.grade != Grade.PASS and res.wrong_segment == "/ɹ/ (R)"
+    assert "/ɹ/ (R) 구간:" in res.detail and "/v/ (V)" in res.detail
+
+
+def test_non_key_sound_in_word_uses_words_json_key():
+    # 오이 는 '오'만 핵심. '이'를 틀려도 핵심 입모양 실패로 69점 제한을 받지 않는다
+    assert get_item("ko-w-oi").key == (0,)
+    r = _word_runner("ko-w-oi")
+    _run_until(r, _follow(break_sound="ko:i"), 0.0)
+    assert "핵심 입모양" not in r.last_result.detail
 
 
 def test_lesson_word_without_face():

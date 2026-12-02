@@ -9,7 +9,7 @@ import yaml
 
 from mouthlingo import storage
 from mouthlingo.vision import tuning
-from mouthlingo.learning.personal import personal_targets
+from mouthlingo.learning.personal import SHAPES, personal_targets
 from mouthlingo.vision.decision import load_targets
 from mouthlingo.vision.face_id import DEFAULT_THRESHOLD, FaceStore
 
@@ -121,6 +121,15 @@ class AppContext:
 
     def has_mouth_shapes(self) -> bool:
         return bool(self.mouth_shapes())
+
+    def registration_done(self) -> bool:
+        """레슨 전에 꼭 해야 하는 내 입모양 등록(7개)을 마쳤는지.
+
+        무표정 입 폭은 등록 첫 단계(다문 입)에서 함께 잰다. '무표정 다시 보정'으로 지운 경우에는
+        레슨 시작 때 1.5초 동안 다시 재므로 여기서는 입모양 7개만 본다.
+        """
+        shapes = self.mouth_shapes()
+        return all(s.key in shapes for s in SHAPES)
 
     def set_mouth_shapes(self, shapes: dict | None) -> None:
         store = self.settings.setdefault("mouth_shapes", {})

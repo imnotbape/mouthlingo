@@ -3,6 +3,13 @@
 입모양으로 구별되는 최소 대립쌍(fan/pan, 오이/어이 등)을 중심으로 고른다.
 key_visemes는 채점 때 반드시 확인할 핵심 입모양 이름이다.
 
+문항 출처
+  Lv1 개별 소리 · Lv3 직접 고른 문장 : 이 파일의 _BUILTIN
+  Lv2 단어                            : data/words.json (_word_items)
+      영어 단어는 CMU 발음사전(lexicon.plan_word)으로 음소 → 입모양 순서 · 핵심 위치 · IPA 를 만든다.
+      한국어 · 일본어 단어는 words.json 에 적은 소리 id 순서를 쓴다.
+  Lv3 Tatoeba 문장                    : data/sentences.json (_sentence_items)
+
 입모양 이름:
   open          입 크게 벌림 (아)
   spread        입꼬리 옆으로 (이)
@@ -15,7 +22,9 @@ key_visemes는 채점 때 반드시 확인할 핵심 입모양 이름이다.
   lip_round_r   입술 살짝 오므림 (r)
   tongue_up     혀끝을 윗잇몸에, 입 벌어짐 (l)
 """
+import json
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from mouthlingo.learning.levels import Level, check_language
 
@@ -29,12 +38,14 @@ class Item:
     level: Level
     text: str                   # 화면에 보여 줄 글자
     reading: str = ""           # 발음 표기(로마자, IPA 등)
-    key_visemes: tuple = ()     # 핵심 입모양 순서
+    key_visemes: tuple = ()     # 핵심 입모양 순서 (Lv2 한국어·일본어 단어는 words.json 의 소리 id 그대로)
     pair: str | None = None     # 최소 대립쌍 상대 문항 id
     hint: str = ""              # 한 줄 입모양 힌트
     tags: tuple = field(default_factory=tuple)
     meaning: str = ""           # 뜻(번역), Tatoeba 문장에 있음
     source: str = ""            # 출처 표기, Tatoeba 문장은 반드시 보여 줘야 함
+    sounds: tuple = ()          # 채점할 목표 소리 id 순서 (Lv2 단어, 예: ("en:f", "en:ae")). 비면 key_visemes 로 정함
+    key: tuple | None = None    # sounds 중 핵심 입모양 위치. None 이면 모든 위치가 핵심
 
 
 def _i(id, language, level, text, reading, visemes, hint="", pair=None):
@@ -50,12 +61,6 @@ _BUILTIN: tuple[Item, ...] = (
     _i("ko-s-eu", "ko", 1, "으", "eu", ["neutral"], "입술을 내밀지 말고 옆으로 살짝", "ko-s-u"),
     _i("ko-s-o", "ko", 1, "오", "o", ["round"], "입술을 둥글게 모아요", "ko-s-eo"),
     _i("ko-s-eo", "ko", 1, "어", "eo", ["neutral"], "입술을 모으지 말고 턱만 내려요", "ko-s-o"),
-    _i("ko-w-oi", "ko", 2, "오이", "oi", ["round", "spread"], "둥글게 → 옆으로", "ko-w-eoi"),
-    _i("ko-w-eoi", "ko", 2, "어이", "eoi", ["neutral", "spread"], "중립 → 옆으로", "ko-w-oi"),
-    _i("ko-w-uyu", "ko", 2, "우유", "uyu", ["round", "round"], "두 번 모두 입술을 내밀어요"),
-    _i("ko-w-ima", "ko", 2, "이마", "ima", ["spread", "closed", "open"], "ㅁ에서 입술을 꼭 붙여요"),
-    _i("ko-w-bada", "ko", 2, "바다", "bada", ["closed", "open", "open"], "ㅂ에서 입술을 붙였다 떼요"),
-    _i("ko-w-moja", "ko", 2, "모자", "moja", ["closed", "round", "open"], "ㅁ → 둥글게 → 크게"),
     _i("ko-t-uyu", "ko", 3, "우유를 마셔요", "uyureul masyeoyo",
        ["round", "round", "closed", "open"], "'우'에서 입술을 충분히 내밀어요"),
     _i("ko-t-oi", "ko", 3, "오이가 맛있어요", "oiga masisseoyo",
@@ -69,11 +74,6 @@ _BUILTIN: tuple[Item, ...] = (
     _i("ja-s-u", "ja", 1, "う", "u", ["neutral"], "한국어 '우'처럼 내밀지 말아요 (평순)", "ko-s-u"),
     _i("ja-s-e", "ja", 1, "え", "e", ["spread"], "'이'보다 턱을 조금 내려요"),
     _i("ja-s-o", "ja", 1, "お", "o", ["round"], "입술을 가볍게 둥글게"),
-    _i("ja-w-aoi", "ja", 2, "あおい", "aoi", ["open", "round", "spread"], "크게 → 둥글게 → 옆으로"),
-    _i("ja-w-ai", "ja", 2, "あい", "ai", ["open", "spread"], "크게 → 옆으로"),
-    _i("ja-w-ue", "ja", 2, "うえ", "ue", ["neutral", "spread"], "う는 입술을 내밀지 않아요", "ja-w-ie"),
-    _i("ja-w-ie", "ja", 2, "いえ", "ie", ["spread", "spread"], "い → え 턱만 조금 내려요", "ja-w-ue"),
-    _i("ja-w-ooi", "ja", 2, "おおい", "ooi", ["round", "round", "spread"], "お를 길게 유지해요"),
     _i("ja-t-aoiumi", "ja", 3, "あおいうみ", "aoi umi",
        ["open", "round", "spread", "neutral", "closed"], "み에서 입술을 붙여요"),
     _i("ja-t-ohayou", "ja", 3, "おはようございます", "ohayou gozaimasu",
@@ -88,14 +88,6 @@ _BUILTIN: tuple[Item, ...] = (
     _i("en-s-s", "en", 1, "s", "/s/", ["teeth_close"], "이를 가깝게, 혀는 안쪽에", "en-s-th"),
     _i("en-s-l", "en", 1, "l", "/l/", ["tongue_up"], "혀끝을 윗잇몸에 대고 입은 벌려요", "en-s-r"),
     _i("en-s-r", "en", 1, "r", "/ɹ/", ["lip_round_r"], "입술을 살짝 오므리고 혀는 닿지 않게", "en-s-l"),
-    _i("en-w-fan", "en", 2, "fan", "/fæn/", ["teeth_on_lip", "open"], "f에서 윗니가 보여야 해요", "en-w-pan"),
-    _i("en-w-pan", "en", 2, "pan", "/pæn/", ["closed", "open"], "p에서 입술을 완전히 붙여요", "en-w-fan"),
-    _i("en-w-think", "en", 2, "think", "/θɪŋk/", ["tongue_teeth", "spread"], "th에서 혀가 보여야 해요", "en-w-sink"),
-    _i("en-w-sink", "en", 2, "sink", "/sɪŋk/", ["teeth_close", "spread"], "혀를 내밀지 않아요", "en-w-think"),
-    _i("en-w-light", "en", 2, "light", "/laɪt/", ["tongue_up", "open", "spread"], "l은 입을 벌린 채 시작", "en-w-right"),
-    _i("en-w-right", "en", 2, "right", "/ɹaɪt/", ["lip_round_r", "open", "spread"], "r은 입술을 오므리고 시작", "en-w-light"),
-    _i("en-w-very", "en", 2, "very", "/ˈvɛɹi/", ["teeth_on_lip", "spread", "lip_round_r", "spread"], "v에서 윗니를 입술에", "en-w-berry"),
-    _i("en-w-berry", "en", 2, "berry", "/ˈbɛɹi/", ["closed", "spread", "lip_round_r", "spread"], "b에서 입술을 붙여요", "en-w-very"),
     _i("en-t-thankyou", "en", 3, "Thank you very much", "/θæŋk ju ˈvɛɹi mʌtʃ/",
        ["tongue_teeth", "open", "round", "teeth_on_lip", "closed"], "th와 v를 각각 확인해요"),
     _i("en-t-redlight", "en", 3, "Turn right at the red light", "/tɝn ɹaɪt æt ðə ɹɛd laɪt/",
@@ -104,6 +96,34 @@ _BUILTIN: tuple[Item, ...] = (
        ["teeth_on_lip", "open", "closed", "open", "closed", "spread"], "f와 p를 번갈아 구별해요"),
 )
 
+
+WORDS_PATH = Path(__file__).resolve().parents[2] / "data" / "words.json"
+TARGETS_PATH = Path(__file__).resolve().parents[2] / "data" / "targets.json"
+
+
+def _word_items(path: Path = WORDS_PATH) -> tuple[Item, ...]:
+    """data/words.json 의 단어를 Lv2 문항으로. 영어는 CMU 사전으로 입모양 순서를 만든다."""
+    from mouthlingo.learning.lexicon import Lexicon, plan_word
+
+    words = json.loads(path.read_text(encoding="utf-8"))["words"]
+    available = json.loads(TARGETS_PATH.read_text(encoding="utf-8"))["sounds"].keys()
+    lexicon = None
+    out = []
+    for wid, w in words.items():
+        lang, text = wid.split(":", 1)
+        if lang == "en":
+            lexicon = lexicon or Lexicon.default()
+            plan = plan_word(text, lexicon, available=available)
+            sounds, key, groups, reading = plan.visemes, plan.key, plan.groups, plan.ipa
+        else:
+            sounds, key = w["visemes"], w["key"]
+            groups, reading = sounds, w.get("reading", "")
+        out.append(Item(
+            id=w["id"], language=lang, level=Level.WORD, text=text, reading=reading,
+            key_visemes=tuple(groups), pair=w.get("pair"), hint=w.get("hint", ""),
+            tags=("words.json",), sounds=tuple(sounds), key=tuple(key),
+        ))
+    return tuple(out)
 
 
 def _sentence_items() -> tuple[Item, ...]:
@@ -123,8 +143,9 @@ def _sentence_items() -> tuple[Item, ...]:
     return tuple(out)
 
 
-# 직접 고른 문항 뒤에 Tatoeba 문장 문항을 붙인다
-_ITEMS: tuple[Item, ...] = _BUILTIN + _sentence_items()
+# 직접 고른 문항 뒤에 Lv2 단어(words.json)와 Tatoeba 문장 문항을 붙인다
+_WORDS: tuple[Item, ...] = _word_items()
+_ITEMS: tuple[Item, ...] = _BUILTIN + _WORDS + _sentence_items()
 
 _BY_ID = {item.id: item for item in _ITEMS}
 if len(_BY_ID) != len(_ITEMS):  # pragma: no cover - 문항 id 중복 방지
@@ -164,8 +185,8 @@ def minimal_pairs(language: str, level: int | Level | None = None) -> list[tuple
 
 
 def builtin_items() -> tuple[Item, ...]:
-    """직접 고른 문항만 (Tatoeba 문장 제외)."""
-    return _BUILTIN
+    """직접 고른 문항만 (Lv1 소리, Lv2 words.json 단어, Lv3 직접 고른 문장. Tatoeba 문장 제외)."""
+    return _BUILTIN + _WORDS
 
 
 def all_items() -> tuple[Item, ...]:
