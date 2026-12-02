@@ -18,13 +18,18 @@ def test_main_imports():
     assert callable(mod.main) and callable(mod.run_cv)
 
 
-def test_enable_crash_log_writes_header():
+def test_enable_crash_log_writes_header(tmp_path):
     mod = _load_main()
-    f = mod.enable_crash_log()
+    assert mod.CRASH_LOG == ROOT / "results" / "logs" / "crash.log"   # 기본 경로
+    real = mod.CRASH_LOG.read_bytes() if mod.CRASH_LOG.is_file() else None
+    log = tmp_path / "logs" / "crash.log"
+    f = mod.enable_crash_log(log)
     try:
         f.flush()
-        text = (ROOT / "results" / "logs" / "crash.log").read_text(encoding="utf-8")
+        text = log.read_text(encoding="utf-8")
         assert "실행 ===" in text.splitlines()[-1]
+        # 테스트는 실제 실행 기록(results/logs/crash.log)을 건드리지 않는다
+        assert (mod.CRASH_LOG.read_bytes() if mod.CRASH_LOG.is_file() else None) == real
     finally:
         faulthandler.disable()
         f.close()
