@@ -137,9 +137,27 @@ def test_circularity():
 
 
 def test_to_target_features():
-    raw = {"width": 0.5, "opening": 0.2, "teeth_ratio": 0.1, "teeth_lip_proximity": 0.7}
-    f = EV.to_target_features(raw, circularity=0.6, neutral_width=0.4)
+    raw = {"width": 0.5, "opening": 0.2, "roundness": 0.6, "teeth_ratio": 0.1,
+           "teeth_lip_proximity": 0.7}
+    f = EV.to_target_features(raw, neutral_width=0.4)
     assert f == pytest.approx({"opening": 0.4, "width": 1.25, "roundness": 0.6, "teeth": 0.7})
+    # 치아 비율은 앱처럼 TEETH_FULL(0.5)로 나눈다: 0.4 / 0.5 = 0.8 > 근접도 0.1
+    raw.update(teeth_ratio=0.4, teeth_lip_proximity=0.1, roundness=1.4)
+    f = EV.to_target_features(raw, neutral_width=0.4)
+    assert f["teeth"] == pytest.approx(0.8)
+    assert f["roundness"] == 1.0                                  # 0~1 로 자름
+
+
+def test_target_features_match_app():
+    """같은 LipFeatures 면 앱(vision.features)과 똑같은 값이 나와야 한다."""
+    from mouthlingo.vision.features import to_mouth_features
+    lip = A.LipFeatures(opening=0.12, width=0.55, roundness=0.4, outer_opening=0.3,
+                        lip_gap=0.1, lower_lip_thickness=0.1, upper_lip_thickness=0.1,
+                        teeth_lip_proximity=0.35, teeth_ratio=0.3, face_size=1.0)
+    f = EV.to_target_features(lip.to_dict(), neutral_width=0.5)
+    m = to_mouth_features(lip, neutral_width=0.5)
+    assert [f[k] for k in EV.TARGET_FEATURES] == pytest.approx(
+        [m.opening, m.width, m.roundness, m.teeth])
 
 
 # ---------------------------------------------------------------- 전체 실행
