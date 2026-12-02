@@ -170,10 +170,22 @@ class LessonPage(QWidget):
         self.retry_btn.clicked.connect(self.retry_item)
         self.next_btn = QPushButton("다음 ▶")
         self.next_btn.clicked.connect(self.next_item)
+        # 듣기·시도 중에는 점수 없이 건너뛰기 (복습 대기열로)
+        self.skip_btn = QPushButton("건너뛰기 ⏭")
+        self.skip_btn.setToolTip("점수를 남기지 않고 다음 문제로 넘어가요. 이 문제는 복습으로 다시 나와요")
+        self.skip_btn.clicked.connect(self.skip_item)
+        # 레벨 통과 (pass_to_clear 문항 통과) 뒤에 보이는 버튼
+        self.next_level_btn = QPushButton("다음 레벨로 ▶")
+        self.next_level_btn.clicked.connect(self.go_next_level)
+        self.more_btn = QPushButton("이 레벨 더 풀기")
+        self.more_btn.clicked.connect(self.continue_level)
         btns.addWidget(self.listen_btn, 0, 0)
         btns.addWidget(self.go_btn, 0, 1)
         btns.addWidget(self.retry_btn, 1, 0)
         btns.addWidget(self.next_btn, 1, 1)
+        btns.addWidget(self.skip_btn, 2, 0, 1, 2)
+        btns.addWidget(self.next_level_btn, 3, 0)
+        btns.addWidget(self.more_btn, 3, 1)
 
         for w in (self.phase_label, self.item_label, self.reading_label, self.meaning_label,
                   self.hint_label, self.source_label, self.timer_bar, self.score_label, self.grade_label, self.coach_label,
@@ -237,6 +249,11 @@ class LessonPage(QWidget):
         self.go_btn.setEnabled(phase == Phase.PROMPT)
         self.retry_btn.setEnabled(phase == Phase.RESULT)
         self.next_btn.setEnabled(phase == Phase.RESULT)
+        self.skip_btn.setEnabled(phase in (Phase.PROMPT, Phase.ATTEMPT))
+        clear = phase == Phase.LEVEL_CLEAR
+        last_level = self.level_box.currentIndex() >= self.level_box.count() - 1
+        self.next_level_btn.setVisible(clear and not last_level)
+        self.more_btn.setVisible(clear)
 
     # ------------------------------------------------------------ 레슨 조작
     def start_lesson(self):
@@ -339,16 +356,20 @@ class LessonPage(QWidget):
         self.ctx.save_settings()
         items = get_items(lang, level)
         review = storage.load_review_queue(self.ctx.conn, self.ctx.user.id, lang)
+        pass_to_clear = int((self.ctx.config.get("lesson") or {}).get("pass_to_clear", 2))
         self.runner = LessonRunner(items, self.ctx.targets, review,
                                    neutral_width=self.ctx.neutral_width(), prompt_seconds=2.5,
+                                   pass_to_clear=pass_to_clear,
                                    **self.ctx.lesson_params.kwargs())
         self.session_id = storage.start_session(self.ctx.conn, self.ctx.user.id, lang, level)
         now = time.perf_counter()
         phase = self.runner.start(now)
+        self._clear_result()
         if phase == Phase.PROMPT:
             self._apply_neutral()
             self._on_prompt()
-        self._clear_result()
+        elif phase == Phase.DONE:  # 낼 문항이 없음: 세션을 열어 둔 채 버튼만 남지 않게 끝낸다
+            self._on_done()
         self._update_buttons()
 
     def stop_lesson(self):
@@ -388,12 +409,62 @@ class LessonPage(QWidget):
         if not self.runner:
             return
         phase = self.runner.next(time.perf_counter())
+        self._after_move(phase)
+
+    def _after_move(self, phase):
         self._clear_result()
         if phase == Phase.PROMPT:
             self._on_prompt()
+        elif phase == Phase.LEVEL_CLEAR:
+            self._on_level_clear()
         elif phase == Phase.DONE:
             self._on_done()
         self._update_buttons()
+
+    def skip_item(self):
+        """듣기·시도 중 건너뛰기: 점수 없이 복습 대기열로 보내고 다음 문제로."""
+        if not self.runner or self.runner.current is None:
+            return
+        label = self.runner.current.text
+        self._audio_token += 1  # 재생 중이던 예시 음성 끝 알림은 무시
+        phase = self.runner.skip(time.perf_counter())
+        storage.save_review_queue(self.ctx.conn, self.ctx.user.id,
+                                  self.ctx.settings["language"], self.runner.review)
+        self._after_move(phase)
+        if phase == Phase.PROMPT:
+            self.detail_label.setText(f"‘{label}’은(는) 건너뛰었어요. 나중에 복습으로 다시 나와요.")
+
+    def _on_level_clear(self):
+        level = int(self.level_box.currentData())
+        last = self.level_box.currentIndex() >= self.level_box.count() - 1
+        self.item_label.setText("🎉")
+        for w in (self.reading_label, self.hint_label, self.meaning_label, self.source_label):
+            w.setText("")
+        if last:
+            self.phase_label.setText(f"Lv{level} 완료! 모든 레벨을 마쳤어요. "
+                                     "‘이 레벨 더 풀기’로 계속 연습할 수 있어요.")
+        else:
+            self.phase_label.setText(f"Lv{level} 완료! {self.runner.passed_count}문제를 통과했어요. "
+                                     "‘다음 레벨로’ 또는 ‘이 레벨 더 풀기’를 고르세요.")
+        self.lesson_bar.setValue(100)
+        if self.ctx.pipeline is not None:
+            self.ctx.pipeline.target_mean = None
+
+    def go_next_level(self):
+        """레벨 완료 → 다음 레벨로 새 레슨."""
+        i = self.level_box.currentIndex()
+        if i >= self.level_box.count() - 1:
+            return
+        self.stop_lesson_quiet()
+        self.runner = None
+        self.level_box.setCurrentIndex(i + 1)
+        self._start_lesson_now()
+
+    def continue_level(self):
+        """레벨 완료 → 같은 레벨에서 안 푼 문제·복습 문제를 더 푼다."""
+        if not self.runner:
+            return
+        self._after_move(self.runner.continue_level(time.perf_counter()))
 
     def speak_item(self):
         """예시 음성을 들려준다. 듣기 단계라면 재생이 끝날 때까지 채점을 시작하지 않는다."""
@@ -440,7 +511,10 @@ class LessonPage(QWidget):
         rs = self.runner.results
         avg = sum(r.score for r in rs) / len(rs) if rs else 0
         passed = sum(r.grade == Grade.PASS for r in rs)
-        self.phase_label.setText(f"레슨 완료! {len(rs)}문항, 통과 {passed}개, 평균 {avg:.0f}점")
+        msg = f"레슨 완료! {len(rs)}문항, 통과 {passed}개, 평균 {avg:.0f}점"
+        if self.runner.skipped:
+            msg += f", 건너뜀 {len(self.runner.skipped)}개"
+        self.phase_label.setText(msg)
         self.item_label.setText("🎉")
         self.reading_label.setText("")
         self.hint_label.setText("")

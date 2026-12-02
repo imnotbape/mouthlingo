@@ -161,7 +161,7 @@ def test_blurry_frames_are_not_scored_sound():
     _run_blurry(r, lambda rr, _t: _target_mouth("ko:a"), 0.0, lambda _t: True)
     res = r.last_result
     assert res.grade != Grade.PASS and res.score < 70
-    assert res.wrong_segment == "얼굴 인식"
+    assert res.wrong_segment == "화면이 흐려요"  # 얼굴 없음과 구분
 
 
 def test_blurry_frames_are_skipped_then_scoring_resumes():
@@ -193,7 +193,7 @@ def test_blurry_frames_are_not_collected_for_words():
     r = _word_runner("en-w-fan")
     _run_blurry(r, _follow(), 0.0, lambda _t: True)
     res = r.last_result
-    assert res.score == 0 and res.wrong_segment == "얼굴 인식"
+    assert res.score == 0 and res.wrong_segment == "화면이 흐려요"
 
 
 def test_lesson_word_dtw():

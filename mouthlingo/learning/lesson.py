@@ -16,6 +16,13 @@ UI는 프레임마다 feed() 를 부르고, phase 와 반환된 이벤트를 보
                     어느 음소 구간을 어떻게 고칠지 알려 준다.
                     같은 시계열의 입 벌림으로 FFT 리듬 점수(vision.rhythm)도 따로 낸다.
     흐린 프레임(blurry=True) : 채점하지 않고 건너뛴다. Lv1 유지 시간은 끊지도 늘리지도 않는다.
+                    흐려서 쓸 프레임이 없었으면 결과를 "화면이 흐려요"로 남긴다 (얼굴 없음과 구분).
+
+레벨 진행
+    한 레슨에서 pass_to_clear(기본 2)개 문항을 통과하면 결과 다음에 LEVEL_CLEAR 가 된다 (한 번만).
+    UI 는 "다음 레벨로" 또는 "이 레벨 더 풀기"(continue_level)를 고른다.
+    통과 못 한 문항은 복습 큐에 들어가 같은 레벨 안에서 다시 나온다 (다른 레벨 오답은 끼지 않음).
+    skip() 은 PROMPT·ATTEMPT 중에 문항을 건너뛴다: 점수 기록 없이 복습 큐에만 오답으로 넣는다.
 
 문항의 입모양 이름(open, spread, round ...)은 VISEME_SOUNDS 로 data/targets.json 의
 소리 id(ko:a, en:f ...)에 대응시킨다. Lv1 문항은 ITEM_SOUNDS 로 더 정확한 소리를 고르고,
@@ -85,7 +92,11 @@ class Phase(str, Enum):
     PROMPT = "prompt"            # 문항 보여 주고 듣는 중 (잠시 뒤 자동 시작)
     ATTEMPT = "attempt"          # 따라 하는 중
     RESULT = "result"            # 점수 표시, 다음/다시 기다림
+    LEVEL_CLEAR = "level_clear"  # 이 레벨 통과 (다음 레벨로 / 이 레벨 더 풀기 기다림)
     DONE = "done"                # 레슨 끝
+
+BLURRY_LABEL = "화면이 흐려요"
+NO_FACE_LABEL = "얼굴 인식"
 
 
 @dataclass
@@ -147,7 +158,8 @@ class LessonRunner:
                  sound_timeout: float = 8.0, hold_frames: int = 10,
                  seconds_per_viseme: float = 0.7, extra_reviews: int = 3,
                  judge_enter: float = 70.0, judge_exit: float = 60.0, judge_alpha: float = 0.4,
-                 hold_seconds: float | None = None, seconds_per_syllable: float | None = None):
+                 hold_seconds: float | None = None, seconds_per_syllable: float | None = None,
+                 pass_to_clear: int = 2):
         if not items:
             raise ValueError("레슨 문항이 없습니다")
         self.items = list(items)
@@ -174,7 +186,12 @@ class LessonRunner:
         self.judge_enter = judge_enter
         self.judge_exit = judge_exit
         self.judge_alpha = judge_alpha
+        self.extra_reviews = extra_reviews
         self.max_turns = len(self.items) + extra_reviews
+        self.pass_to_clear = max(1, int(pass_to_clear))
+        self.level_cleared = False   # 이번 레슨에서 레벨 통과 조건을 채웠는지
+        self._clear_shown = False    # LEVEL_CLEAR 화면을 이미 보여 줬는지 (한 번만)
+        self.skipped: list[str] = []  # 건너뛴 문항 id
 
         self.phase = Phase.IDLE
         self.current: Item | None = None
@@ -193,6 +210,7 @@ class LessonRunner:
         self._seq_t: list[float] = []  # _seq 각 프레임의 시도 시작 후 시각 (리듬 FFT 용)
         self._key_miss: str | None = None  # Lv1: 점수는 통과선인데 핵심 입모양이 틀린 특징
         self._last_raw: SoundScore | None = None  # Lv1: 마지막으로 채점한 프레임 (흐린 채 시간이 끝날 때 씀)
+        self._blurry_frames = 0  # 이번 시도에서 흐려서 건너뛴 프레임 수 (얼굴 없음과 구분용)
         # 연습 중 한 줄 코칭 힌트 (UI 가 ATTEMPT 동안 보여 줌)
         self.live_hint = ""
         self._hint = HintTracker()
@@ -201,6 +219,11 @@ class LessonRunner:
     @property
     def neutral_width(self) -> float | None:
         return self.calibration.value
+
+    @property
+    def passed_count(self) -> int:
+        """이번 레슨에서 통과한 서로 다른 문항 수."""
+        return len({r.item.id for r in self.results if r.grade == Grade.PASS})
 
     @property
     def is_word(self) -> bool:
@@ -274,10 +297,11 @@ class LessonRunner:
         self._t0 = now
 
     def _next_item(self, now: float) -> None:
-        if self.turns >= self.max_turns or (not self.remaining and len(self.review) == 0):
+        reviews = self.review.count_in(self._by_id)  # 이번 레슨(레벨) 문항의 오답만
+        if self.turns >= self.max_turns or (not self.remaining and reviews == 0):
             self.phase, self.current = Phase.DONE, None
             return
-        item_id = self.review.next_item(self.remaining)
+        item_id = self.review.next_item(self.remaining, allowed=self._by_id)
         if item_id is None or item_id not in self._by_id:
             self.phase, self.current = Phase.DONE, None
             return
@@ -300,6 +324,7 @@ class LessonRunner:
         self._seq_t = []
         self._key_miss = None
         self._last_raw = SoundScore(0.0, "retry", False, np.full(len(FEATURE_NAMES), np.inf), "opening")
+        self._blurry_frames = 0
         self._judge = None
         self._hint.reset()
         self.live_hint = ""
@@ -315,7 +340,38 @@ class LessonRunner:
             self._begin_prompt(now)
 
     def next(self, now: float) -> Phase:
-        """결과 화면에서 다음 문항으로."""
+        """결과 화면에서 다음 문항으로. 레벨 통과 조건을 처음 채웠으면 LEVEL_CLEAR 로 간다."""
+        if self.level_cleared and not self._clear_shown:
+            self._clear_shown = True
+            self.phase = Phase.LEVEL_CLEAR
+            return self.phase
+        self._next_item(now)
+        return self.phase
+
+    def continue_level(self, now: float) -> Phase:
+        """레벨 통과 뒤 '이 레벨 더 풀기': 안 푼 문항 → 복습 문항 순서로 계속한다."""
+        if self.phase != Phase.LEVEL_CLEAR:
+            return self.phase
+        # 남은 문항과 복습을 다 풀 수 있게 차례 제한을 늘린다
+        self.max_turns = max(self.max_turns, self.turns + len(self.remaining)
+                             + self.review.count_in(self._by_id) + self.extra_reviews)
+        self._next_item(now)
+        return self.phase
+
+    def skip(self, now: float) -> Phase:
+        """듣기·시도 중에 이 문항을 건너뛴다.
+
+        점수(결과·DB)는 남기지 않고, 복습 큐에만 오답으로 넣어 이 레벨에서 나중에 다시 나오게 한다.
+        """
+        if self.current is None or self.phase not in (Phase.PROMPT, Phase.ATTEMPT):
+            return self.phase
+        item_id = self.current.id
+        self.review.record(item_id, 0.0)
+        self.skipped.append(item_id)
+        if item_id in self.remaining:
+            self.remaining.remove(item_id)
+        self.turns += 1
+        self._judge = None
         self._next_item(now)
         return self.phase
 
@@ -362,6 +418,7 @@ class LessonRunner:
         self.live_hint = self._hint.update(None if blurry else mouth,
                                            self.targets[self.sounds[self.current_index(now)]])
         if blurry:  # 흐린 프레임은 입모양을 믿을 수 없어 건너뛴다 (판정 상태·유지 시간은 그대로)
+            self._blurry_frames += 1
             if elapsed >= self.attempt_duration():
                 if self.is_word:
                     self._finish_word()
@@ -413,6 +470,14 @@ class LessonRunner:
         self.results.append(res)
         self.last_result = res
         self.phase = Phase.RESULT
+        if self.passed_count >= self.pass_to_clear:
+            self.level_cleared = True
+
+    def _no_frames_label(self) -> tuple[str, str]:
+        """쓸 프레임이 없을 때 (틀린 곳, 설명). 흐려서 건너뛴 프레임이 더 많으면 흐림으로 본다."""
+        if self._blurry_frames > 0 and self._blurry_frames >= len(self._seq):
+            return BLURRY_LABEL, "화면이 흐려서 입모양을 잴 수 없었어요"
+        return NO_FACE_LABEL, "얼굴이 충분히 보이지 않았어요"
 
     def _finish_sound(self, passed: bool, raw) -> None:
         # 통과하면 최소 70점. 시간이 끝났으면 유지하지 못한 것이므로 점수가 높아도 통과선(70) 아래
@@ -424,9 +489,13 @@ class LessonRunner:
             wrong = FEATURE_LABELS[self._key_miss]
         elif not passed and np.all(np.isfinite(raw.z)):
             wrong = FEATURE_LABELS[raw.worst_feature]
-        elif not passed:
-            wrong = "얼굴 인식"
+        no_frames = None
+        if not passed and wrong is None and not np.all(np.isfinite(raw.z)):
+            no_frames = self._no_frames_label()
+            wrong = no_frames[0]
         detail = "핵심 입모양 유지 성공" if passed else "시간 안에 입모양을 유지하지 못함"
+        if no_frames is not None:
+            detail = no_frames[1]
         if not passed and self._key_miss is not None:
             detail += f"\n핵심 입모양을 놓쳤어요: {target.label} ({FEATURE_LABELS[self._key_miss]})"
         coaching = coach_sound(self._seq, target, passed)
@@ -448,8 +517,8 @@ class LessonRunner:
 
     def _finish_word(self) -> None:
         if len(self._seq) < max(5, len(self.sounds)):
-            self._record(0.0, "얼굴 인식", {"frames": len(self._seq)},
-                         "얼굴이 충분히 보이지 않았어요")
+            wrong, why = self._no_frames_label()
+            self._record(0.0, wrong, {"frames": len(self._seq), "blurry": self._blurry_frames}, why)
             return
         seq = np.array([f.to_array() for f in self._seq])
         item = self.current

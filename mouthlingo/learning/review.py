@@ -65,19 +65,28 @@ class ReviewQueue:
         ready.sort(key=lambda e: (e.due_turn, -e.wrong_count, e.item_id))
         return [e.item_id for e in ready]
 
-    def next_item(self, candidates: list[str]) -> str | None:
+    def next_item(self, candidates: list[str], allowed=None) -> str | None:
         """다음 문항 id를 고른다. 복습할 차례인 오답이 있으면 먼저, 없으면 새 문항 순서대로.
 
         candidates: 이번 레슨에서 아직 풀지 않은 문항 id 순서 목록.
+        allowed: 복습으로 낼 수 있는 문항 id (보통 이번 레슨의 문항 전체).
+                 큐는 언어별로 저장되므로, 다른 레벨의 오답이 이번 레슨에 끼어들지 않게 거른다.
+                 None 이면 거르지 않는다.
         """
-        due = self.due()
+        ok = (lambda i: True) if allowed is None else (lambda i: i in allowed)
+        due = [i for i in self.due() if ok(i)]
         if due:
             return due[0]
         for item_id in candidates:
             if item_id not in self._entries:
                 return item_id
-        pending = sorted(self._entries.values(), key=lambda e: (e.due_turn, e.item_id))
+        pending = sorted((e for e in self._entries.values() if ok(e.item_id)),
+                         key=lambda e: (e.due_turn, e.item_id))
         return pending[0].item_id if pending else None
+
+    def count_in(self, allowed) -> int:
+        """allowed 안에 있는 오답 수."""
+        return sum(1 for i in self._entries if i in allowed)
 
     def entries(self) -> list[ReviewEntry]:
         """저장용 항목 목록 (복사본)."""
