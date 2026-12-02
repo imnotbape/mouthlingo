@@ -28,6 +28,7 @@ GRADE_TEXT = {Grade.PASS: ("통과!", "#1b9e48"), Grade.ALMOST: ("아쉬워요",
               Grade.RETRY: ("다시 해 봐요", "#d0342c")}
 XP_PER_LEVEL = 100
 DARK_MSG = "화면이 너무 어두워요. 조명을 켜거나 설정에서 조명 보정(CLAHE)을 켜 보세요."
+BLUR_MSG = "화면이 흐려서 잠깐 채점하지 않아요. 움직임을 줄이거나 카메라 렌즈를 닦아 주세요."
 
 
 def big_font(size: int, bold: bool = True) -> QFont:
@@ -224,7 +225,8 @@ class LessonPage(QWidget):
     def _update_buttons(self):
         phase = self.runner.phase if self.runner else Phase.IDLE
         active = phase not in (Phase.IDLE, Phase.DONE) or self.reg is not None
-        self.stop_btn.setText("등록 건너뛰기" if self.reg is not None else "그만하기")
+        self.stop_btn.setText("등록 취소" if self.reg is not None else "그만하기")
+        self.start_btn.setText("레슨 시작" if self.ctx.registration_done() else "입모양 등록하고 시작")
         self.shapes_btn.setEnabled(not active)
         self.calib_btn.setEnabled(self.reg is None)
         self.start_btn.setEnabled(not active)
@@ -238,11 +240,18 @@ class LessonPage(QWidget):
 
     # ------------------------------------------------------------ 레슨 조작
     def start_lesson(self):
-        if not self.ctx.has_mouth_shapes():
-            # 이 프로필은 아직 입모양을 등록하지 않았다 → 먼저 등록하고 바로 레슨으로
+        if not self.ctx.registration_done():
+            # 입모양 등록(무표정 입 폭 포함)은 필수: 끝나야 레슨이 시작된다
             self.start_registration(then_lesson=True)
             return
         self._start_lesson_now()
+
+    def require_registration(self) -> bool:
+        """등록 안 한 프로필이면 레슨 화면에 들어오자마자 등록을 시작한다. 시작했으면 True."""
+        if self.ctx.registration_done() or self.reg is not None or self.runner is not None:
+            return False
+        self.start_registration(then_lesson=True)
+        return True
 
     # ------------------------------------------------------------ 내 입모양 등록
     def start_registration(self, then_lesson: bool = False):
@@ -257,6 +266,9 @@ class LessonPage(QWidget):
         for w in (self.reading_label, self.meaning_label, self.source_label):
             w.setText("")
         self._show_shape()
+        if not self.ctx.registration_done():
+            self.feedback_label.setText("📝 레슨 전에 한 번만 하는 입모양 등록이에요. 다문 입(무표정 입 폭)부터 "
+                                        "입모양 7개를 2초씩 재서 내 얼굴 기준으로 채점해요 (약 25초).")
         self._update_buttons()
 
     def _show_shape(self):
@@ -270,16 +282,17 @@ class LessonPage(QWidget):
         self.phase_label.setText(f"내 입모양 등록 {self.reg.index + 1}/{n}: ‘{shape.label}’ 입모양을 만들어 주세요")
 
     def cancel_registration(self):
-        then = self._reg_then_lesson
         self.reg = None
         self._reg_then_lesson = False
         self.item_label.setText("")
         self.hint_label.setText("")
-        if then:  # 이번 레슨은 기본 목표값으로 (다음 레슨 때 다시 물어봄)
-            self._start_lesson_now()
-        else:
-            self.phase_label.setText("등록을 건너뛰었어요. 기본 입모양으로 채점해요.")
-            self._update_buttons()
+        self.feedback_label.setText("")
+        if self.ctx.registration_done():  # 다시 등록하다 취소: 예전 등록값 그대로
+            self.phase_label.setText("등록을 취소했어요. 예전에 등록한 입모양으로 채점해요.")
+        else:  # 등록은 필수라 레슨을 시작하지 않는다
+            self.phase_label.setText("입모양 등록을 마쳐야 레슨을 시작할 수 있어요. "
+                                     "‘입모양 등록하고 시작’을 눌러 주세요 (약 25초).")
+        self._update_buttons()
 
     def _on_registration_frame(self, res, now: float):
         reg = self.reg
@@ -295,6 +308,7 @@ class LessonPage(QWidget):
             self._reg_then_lesson = False
             self.item_label.setText("✅")
             self.hint_label.setText("")
+            self.feedback_label.setText("")
             self.lesson_bar.setValue(100)
             self.progress_changed.emit()
             if then:
@@ -513,7 +527,7 @@ class LessonPage(QWidget):
         r = self.runner
         if self.ctx.pipeline is not None:
             self.ctx.pipeline.target_mean = r.current_target(now)
-        event = r.feed(res.lip, res.mouth, now)
+        event = r.feed(res.lip, res.mouth, now, blurry=res.blurry)  # 흐린 프레임은 채점 제외
 
         if event == "calibrated":
             self.ctx.set_neutral_width(r.neutral_width)
@@ -559,6 +573,8 @@ class LessonPage(QWidget):
                 self.phase_label.setText("정면을 봐 주세요! 옆얼굴은 채점하지 않아요")
             elif res.lip is None:
                 self.phase_label.setText(DARK_MSG if res.dark else "얼굴이 보이지 않아요!")
+            elif res.blurry:
+                self.phase_label.setText(BLUR_MSG)
         elif r.phase == Phase.RESULT:
             self.timer_bar.setValue(100)
 

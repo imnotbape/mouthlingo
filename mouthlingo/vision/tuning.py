@@ -54,7 +54,7 @@ TUNABLES: tuple[Tunable, ...] = (
     Tunable("clahe_clip", "CLAHE clip", 0.5, 8.0, 0.1, 2.0),
     Tunable("clahe_tile", "CLAHE 타일 수", 2, 16, 1, 8, integer=True),
     Tunable("gamma", "감마 (1 = 끔)", 0.3, 3.0, 0.05, 1.0),
-    Tunable("blur_threshold", "흐림 기준 (FFT %)", 0.0, 50.0, 0.5, 10.0),
+    Tunable("blur_threshold", "흐림 기준 (FFT %)", 0.0, 50.0, 0.5, 5.0),
     Tunable("dark_threshold", "어두움 기준 (밝기)", 0, 150, 1, 60, integer=True),
     Tunable("judge_enter", "판정 진입 점수", 50, 95, 1, 70, owner="lesson", integer=True),
     Tunable("judge_exit", "판정 이탈 점수", 30, 90, 1, 60, owner="lesson", integer=True),

@@ -79,10 +79,9 @@ def test_subset_file_covers_app_words():
 
 # ---------------------------------------------------------------- 음소 → viseme
 def test_plan_reproduces_words_json(targets):
-    """CMU 사전으로 만든 viseme 순서·핵심 위치가 손으로 적은 words.json과 같다."""
+    """words.json 의 영어 단어 visemes·key 가 CMU 사전으로 만든 값과 같다 (앱과 같은 목표 소리 목록)."""
     words = load_words()
-    used = {sid for w, d in words.items() if w.startswith("en:") for sid in d["visemes"]}
-    available = {k: v for k, v in targets.items() if k in used}
+    available = targets.keys()
     lex = Lexicon.from_json(SUBSET_PATH)
     for wid, d in words.items():
         if not wid.startswith("en:"):

@@ -36,7 +36,9 @@ def test_lesson_shows_live_hint_and_sound_coaching(app, tmp_path, monkeypatch):
     page = win.lesson
     page.lang_box.setCurrentIndex(page.lang_box.findData("ko"))
     page.level_box.setCurrentIndex(0)
-    page._start_lesson_now()  # 입모양 등록 없이 기본 목표로
+    assert page.reg is not None  # 등록 전 프로필 → 레슨 화면에서 등록이 먼저 시작됨
+    page.stop_lesson()  # 테스트에서는 등록을 취소하고
+    page._start_lesson_now()  # 기본 목표로 레슨을 직접 시작
     page.runner.sound_timeout = 2.0
     frame = _mouth_frame(pts, teeth_rows=0)
     img = QImage(8, 8, QImage.Format.Format_RGB888)

@@ -13,7 +13,7 @@ import numpy as np
 DEFAULT_CLAHE_CLIP = 2.0
 DEFAULT_CLAHE_TILE = (8, 8)
 DEFAULT_FFT_RADIUS_RATIO = 0.1
-DEFAULT_BLUR_THRESHOLD = 10.0
+DEFAULT_BLUR_THRESHOLD = 5.0  # configs/default.yaml 근거 참고 (웹캠 선명 프레임 최솟값 5.3)
 
 
 # ---------------------------------------------------------------------------
@@ -165,7 +165,7 @@ def blur_score(
 ) -> float:
     """FFT 기반 선명도 점수(0~100). 고주파 에너지 비율을 백분율로 나타낸 값.
 
-    값이 낮을수록 흐린 영상이다. configs/default.yaml 의 blur_threshold(기본 10.0)와 비교한다.
+    값이 낮을수록 흐린 영상이다. configs/default.yaml 의 blur_threshold(기본 5.0)와 비교한다.
     """
     return 100.0 * high_freq_ratio(gray, radius_ratio, use_window)
 

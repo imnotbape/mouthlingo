@@ -497,7 +497,7 @@ class SettingsPage(QWidget):
         self.neutral.setText(f"{v:.3f}" if v else "보정 전 (레슨 시작 때 잽니다)")
         n = len(self.ctx.mouth_shapes())
         self.shapes.setText(f"{n}개 등록됨 (내 얼굴 기준으로 채점)" if n
-                            else "등록 전 (첫 레슨 때 등록, 기본 입모양으로 채점)")
+                            else "등록 전 (레슨 전에 꼭 등록해야 해요)")
         nf = self.ctx.face_count()
         self.face_info.setText(f"{self.ctx.user.name}: {nf}장 저장됨" if nf
                                else f"{self.ctx.user.name}: 없음")

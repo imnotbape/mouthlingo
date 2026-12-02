@@ -64,7 +64,7 @@ class MainWindow(QMainWindow):
         self.settings_page.camera_restart.connect(self.restart_camera)
         self.settings_page.recalibrate.connect(self._recalibrate)
         self.settings_page.register_shapes.connect(self._register_shapes)
-        self.profile.face_logged_in.connect(lambda: self.nav.setCurrentRow(LESSON_TAB))
+        self.profile.face_logged_in.connect(self._go_lesson)
         self.profile.faces_changed.connect(self.settings_page.refresh)
         self.settings_page.faces_changed.connect(self.profile.refresh)
         if self.ctx.face_login_ready():
@@ -113,6 +113,14 @@ class MainWindow(QMainWindow):
         page = self.stack.currentWidget()
         if hasattr(page, "refresh"):
             page.refresh()
+        if row == LESSON_TAB:
+            self.lesson.require_registration()  # 입모양 등록 전이면 레슨 대신 등록부터
+
+    def _go_lesson(self):
+        if self.nav.currentRow() == LESSON_TAB:
+            self.lesson.require_registration()
+        else:
+            self.nav.setCurrentRow(LESSON_TAB)
 
     def _on_user_changed(self):
         self.lesson.stop_lesson()
@@ -120,6 +128,9 @@ class MainWindow(QMainWindow):
         self.ctx.pipeline.neutral_width = nw or DEFAULT_NEUTRAL_WIDTH
         self.lesson.refresh_progress()
         self.statusBar().showMessage(f"{self.ctx.user.name} 님으로 바꿨어요", 3000)
+        if self.nav.currentRow() == LESSON_TAB:
+            self.lesson.require_registration()
+        self.lesson._update_buttons()
 
     def _register_shapes(self):
         self.nav.setCurrentRow(LESSON_TAB)
