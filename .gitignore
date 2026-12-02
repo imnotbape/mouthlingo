@@ -1,7 +1,9 @@
 .venv/
 .env
 cache/*
-results/
+# 결과 폴더: 벤치마크 결과(근거 자료)만 올리고 학습 기록·로그·개발 값은 올리지 않는다
+results/*
+!results/benchmark/
 __pycache__/
 *.pyc
 .idea/
