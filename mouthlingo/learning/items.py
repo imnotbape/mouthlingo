@@ -38,7 +38,7 @@ class Item:
     level: Level
     text: str                   # 화면에 보여 줄 글자
     reading: str = ""           # 발음 표기(로마자, IPA 등)
-    key_visemes: tuple = ()     # 핵심 입모양 순서
+    key_visemes: tuple = ()     # 핵심 입모양 순서 (Lv2 한국어·일본어 단어는 words.json 의 소리 id 그대로)
     pair: str | None = None     # 최소 대립쌍 상대 문항 id
     hint: str = ""              # 한 줄 입모양 힌트
     tags: tuple = field(default_factory=tuple)
@@ -97,7 +97,6 @@ _BUILTIN: tuple[Item, ...] = (
 )
 
 
-
 WORDS_PATH = Path(__file__).resolve().parents[2] / "data" / "words.json"
 TARGETS_PATH = Path(__file__).resolve().parents[2] / "data" / "targets.json"
 
@@ -145,7 +144,8 @@ def _sentence_items() -> tuple[Item, ...]:
 
 
 # 직접 고른 문항 뒤에 Lv2 단어(words.json)와 Tatoeba 문장 문항을 붙인다
-_ITEMS: tuple[Item, ...] = _BUILTIN + _word_items() + _sentence_items()
+_WORDS: tuple[Item, ...] = _word_items()
+_ITEMS: tuple[Item, ...] = _BUILTIN + _WORDS + _sentence_items()
 
 _BY_ID = {item.id: item for item in _ITEMS}
 if len(_BY_ID) != len(_ITEMS):  # pragma: no cover - 문항 id 중복 방지
@@ -186,7 +186,7 @@ def minimal_pairs(language: str, level: int | Level | None = None) -> list[tuple
 
 def builtin_items() -> tuple[Item, ...]:
     """직접 고른 문항만 (Lv1 소리, Lv2 words.json 단어, Lv3 직접 고른 문장. Tatoeba 문장 제외)."""
-    return _BUILTIN + _word_items()
+    return _BUILTIN + _WORDS
 
 
 def all_items() -> tuple[Item, ...]:

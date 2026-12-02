@@ -6,9 +6,8 @@ UI는 프레임마다 feed() 를 부르고, phase 와 반환된 이벤트를 보
 레벨별 채점
     Lv1 개별 소리 : SoundJudge(히스테리시스 + hold_seconds 초 유지)로 실시간 판정.
                     유지 시간은 실제 FPS 로 프레임 수로 바꿔 쓴다 (FPS 가 낮아도 같은 0.2초).
-                    통과하면 바로 끝, sound_timeout 초가 지나면 그동안 최고 점수로 끝.
-                    시간이 끝났다는 건 핵심 입모양까지 맞춰 유지하지 못한 것이라 최대 69점(아쉬움).
-    흐린 프레임(blurry=True)은 채점하지 않고 건너뛴다. Lv1 유지 시간은 끊지도 늘리지도 않는다.
+                    통과하면 바로 끝. sound_timeout 초가 지나면 그동안 최고 점수로 끝내되,
+                    핵심 입모양까지 맞춰 유지하지 못한 것이므로 최대 69점(아쉬움)으로 제한한다.
     Lv2 단어 / Lv3 문장 : 음절 수 × seconds_per_syllable 초 동안 특징을 모은 뒤 score_word(DTW).
                     핵심 입모양(예: f 의 치아)을 하나라도 놓치면 점수가 높아도 최대 69점(아쉬움).
                     그 시간을 viseme 수로 나눠 화면 가이드가 차례로 넘어간다.
@@ -16,9 +15,11 @@ UI는 프레임마다 feed() 를 부르고, phase 와 반환된 이벤트를 보
                     영어 단어는 CMU 사전 음소 단위로 채점해(phoneme_score) "/f/ (F) 구간: ..."처럼
                     어느 음소 구간을 어떻게 고칠지 알려 준다.
                     같은 시계열의 입 벌림으로 FFT 리듬 점수(vision.rhythm)도 따로 낸다.
+    흐린 프레임(blurry=True) : 채점하지 않고 건너뛴다. Lv1 유지 시간은 끊지도 늘리지도 않는다.
 
 문항의 입모양 이름(open, spread, round ...)은 VISEME_SOUNDS 로 data/targets.json 의
-소리 id(ko:a, en:f ...)에 대응시킨다. Lv1 문항은 ITEM_SOUNDS 로 더 정확한 소리를 고른다.
+소리 id(ko:a, en:f ...)에 대응시킨다. Lv1 문항은 ITEM_SOUNDS 로 더 정확한 소리를 고르고,
+Lv2 단어는 문항에 담긴 소리 순서(Item.sounds, words.json · 영어는 CMU 사전)를 그대로 쓴다.
 """
 from __future__ import annotations
 
@@ -191,6 +192,7 @@ class LessonRunner:
         self._seq: list[MouthFeatures] = []
         self._seq_t: list[float] = []  # _seq 각 프레임의 시도 시작 후 시각 (리듬 FFT 용)
         self._key_miss: str | None = None  # Lv1: 점수는 통과선인데 핵심 입모양이 틀린 특징
+        self._last_raw: SoundScore | None = None  # Lv1: 마지막으로 채점한 프레임 (흐린 채 시간이 끝날 때 씀)
         # 연습 중 한 줄 코칭 힌트 (UI 가 ATTEMPT 동안 보여 줌)
         self.live_hint = ""
         self._hint = HintTracker()
@@ -484,15 +486,15 @@ class LessonRunner:
         self._record(score, wrong, feats, detail, rhythm, coach_word(seq, ws, self.targets))
 
 
+_LEXICON = None  # CMU 사전 (처음 영어 단어를 채점할 때 한 번만 읽음)
+
+
 def _cached_lexicon():
     global _LEXICON
     if _LEXICON is None:
         from mouthlingo.learning.lexicon import Lexicon
         _LEXICON = Lexicon.default()
     return _LEXICON
-
-
-_LEXICON = None
 
 
 def summarize_live(mouth: MouthFeatures | None, target: SoundTarget) -> float:

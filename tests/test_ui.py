@@ -182,6 +182,8 @@ def test_registration_is_required_before_lesson(app, tmp_path, monkeypatch):
     # 입모양 일부만 있으면 아직 미등록
     ctx.set_mouth_shapes({"a": {"mean": [0.3, 1.0, 0.3, 0.1], "std": [0.02] * 4}})
     assert not ctx.registration_done()
+    win.settings_page.refresh()
+    assert "1개만 등록됨" in win.settings_page.shapes.text()  # 일부만 있으면 레슨이 막혀 있다고 알려 줌
     # 등록한 프로필은 바로 레슨
     register_all(ctx)
     page.start_lesson()
