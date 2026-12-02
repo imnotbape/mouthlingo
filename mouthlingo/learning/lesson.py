@@ -8,6 +8,7 @@ UI는 프레임마다 feed() 를 부르고, phase 와 반환된 이벤트를 보
                     유지 시간은 실제 FPS 로 프레임 수로 바꿔 쓴다 (FPS 가 낮아도 같은 0.2초).
                     통과하면 바로 끝, sound_timeout 초가 지나면 그동안 최고 점수로 끝.
     Lv2 단어 / Lv3 문장 : 음절 수 × seconds_per_syllable 초 동안 특징을 모은 뒤 score_word(DTW).
+                    핵심 입모양(예: f 의 치아)을 하나라도 놓치면 점수가 높아도 최대 69점(아쉬움).
                     그 시간을 viseme 수로 나눠 화면 가이드가 차례로 넘어간다.
                     같은 시계열의 입 벌림으로 FFT 리듬 점수(vision.rhythm)도 따로 낸다.
 
@@ -407,15 +408,21 @@ class LessonRunner:
         ws = score_word(seq, self.sounds, self.targets, key=key, word=self.current.id)
         worst = ws.worst_segment
         wrong = worst.label if worst is not None and (not ws.passed or worst.score < 70) else None
+        score = ws.score
+        if not ws.key_ok:  # 핵심 입모양을 놓치면 점수가 높아도 통과선(70) 아래, 최대 "아쉬움"
+            score = min(score, 69.0)
         feats = {"frames": len(seq), "mean": seq.mean(axis=0).round(4).tolist(),
                  "segments": [round(s.score, 1) for s in ws.segments]}
         detail = " / ".join(f"{s.label} {s.score:.0f}" for s in ws.segments)
+        if not ws.key_ok:
+            missed = ", ".join(s.label for s in ws.segments if s.key and not s.key_ok)
+            detail += f"\n핵심 입모양을 놓쳤어요: {missed}"
         rhythm = score_rhythm(self._seq_t, seq[:, 0], self.sounds, self.targets,
                               self.viseme_seconds, self.attempt_duration())
         if rhythm is not None:
             feats["rhythm"] = rhythm.to_dict()
             detail += "\n" + rhythm.summary()
-        self._record(ws.score, wrong, feats, detail, rhythm, coach_word(seq, ws, self.targets))
+        self._record(score, wrong, feats, detail, rhythm, coach_word(seq, ws, self.targets))
 
 
 def summarize_live(mouth: MouthFeatures | None, target: SoundTarget) -> float:

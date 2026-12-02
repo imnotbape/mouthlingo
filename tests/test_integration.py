@@ -134,6 +134,50 @@ def test_lesson_word_dtw():
     assert r.next(t) == Phase.DONE
 
 
+def _word_runner(item_id):
+    r = LessonRunner([get_item(item_id)], TARGETS, neutral_width=0.55, prompt_seconds=0.1,
+                     seconds_per_viseme=0.6)
+    r.start(0.0)
+    return r
+
+
+def _follow(break_sound=None):
+    """화면 가이드를 그대로 따라 하되, break_sound 구간에서는 핵심 차원만 틀리게."""
+    def mouth(rr, t):
+        if rr.phase != Phase.ATTEMPT:
+            return None
+        sid = rr.sounds[rr.current_index(t)]
+        x = TARGETS[sid].mean.copy()
+        if sid == break_sound:
+            k = TARGETS[sid].key_index
+            x[k] = TARGETS[sid].mean[k] - 3 * TARGETS[sid].tol[k]
+        return MouthFeatures.from_array(x)
+    return mouth
+
+
+def test_lesson_word_key_miss_caps_at_almost():
+    # fan 에서 f 의 치아만 빼고 나머지는 그대로 → 고치기 전에는 90점대 "통과"
+    r = _word_runner("en-w-fan")
+    _run_until(r, _follow(break_sound="en:f"), 0.0)
+    res = r.last_result
+    assert res.score < 70 and res.grade != Grade.PASS
+    assert res.wrong_segment == TARGETS["en:f"].label
+    assert "핵심 입모양" in res.detail
+    assert "en-w-fan" in r.review  # 통과로 치지 않으니 복습에 다시 나온다
+
+
+def test_lesson_sentence_key_miss_caps_at_almost():
+    r = _word_runner("en-t-thankyou")
+    _run_until(r, _follow(break_sound="en:f"), 0.0, limit=60.0)
+    assert r.last_result.score < 70 and r.last_result.grade != Grade.PASS
+
+
+def test_lesson_word_key_ok_still_passes():
+    r = _word_runner("en-w-fan")
+    _run_until(r, _follow(), 0.0)
+    assert r.last_result.grade == Grade.PASS and "핵심 입모양" not in r.last_result.detail
+
+
 def test_lesson_word_without_face():
     r = LessonRunner([get_item("en-w-fan")], TARGETS, neutral_width=0.55, prompt_seconds=0.1)
     r.start(0.0)
