@@ -1,6 +1,6 @@
 """1~5단계를 연결하는 파이프라인.
 
-입력(프레임) → 전처리(조명 보정, FFT 흐림 감지) → 분석(입술 랜드마크 특징, 치아 노출)
+입력(프레임) → 전처리(조명 보정, FFT 흐림 감지, 어두움 감지) → 분석(입술 랜드마크 특징, 치아 노출)
 → 판정용 특징 변환(MouthFeatures) → 출력(입술 윤곽, 목표 입모양, FPS 오버레이).
 
 채점(decision) 자체는 레슨 진행기(learning.lesson.LessonRunner)가 MouthFeatures 시계열로 한다.
@@ -27,6 +27,7 @@ log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[2]
 BLUR_EVERY = 10          # 흐림 검사는 10프레임마다 (FFT 비용 절약)
 BLUR_SIZE = (320, 180)   # 흐림 검사용 축소 크기
+DEFAULT_DARK_THRESHOLD = 60.0  # 보정 전 평균 밝기(0~255)가 이보다 낮으면 어두움 경고
 
 
 @dataclass
@@ -43,6 +44,7 @@ class FrameResult:
     timestamp_ms: int = 0
     face_turned: bool = False              # 고개를 옆으로 돌려 입모양을 믿을 수 없음 (lip·mouth 는 None)
     face: np.ndarray | None = field(default=None, repr=False)  # 얼굴 등록·로그인용 200x200 흑백 (collect_face 일 때만)
+    dark: bool = False                     # 화면이 너무 어두움 (보정 전 평균 밝기 < dark_threshold)
 
 
 class Pipeline:
@@ -60,6 +62,7 @@ class Pipeline:
         self.clahe_tile = int(pre.get("clahe_tile", preprocess.DEFAULT_CLAHE_TILE[0]))
         self.gamma = float(pre.get("gamma", 1.0))         # 1.0 이면 감마 보정 안 함
         self.blur_threshold = float(pre.get("blur_threshold", preprocess.DEFAULT_BLUR_THRESHOLD))
+        self.dark_threshold = float(pre.get("dark_threshold", DEFAULT_DARK_THRESHOLD))
         self.neutral_width = DEFAULT_NEUTRAL_WIDTH
         self.target_mean: np.ndarray | None = None       # 목표 입모양 [opening, width, ...]
         self.show_landmarks = True
@@ -117,6 +120,7 @@ class Pipeline:
             self._blurry, self._blur_score = self.check_blur(pre)
         self._count += 1
         brightness = preprocess.brightness_stats(cv2.resize(frame, BLUR_SIZE))["mean"]  # 보정 전 원본 밝기
+        dark = brightness < self.dark_threshold
 
         # 3단계 분석 → 판정용 특징
         lip = mouth = landmarks = None
@@ -157,9 +161,12 @@ class Pipeline:
             row += 1
         if self._blurry:
             output.draw_status(out, f"BLUR {self._blur_score:.1f}", output.YELLOW, row)
+            row += 1
+        if dark:
+            output.draw_status(out, f"DARK {brightness:.0f}", output.YELLOW, row)
 
         return FrameResult(out, lip, mouth, landmarks, self._blurry, self._blur_score,
-                           brightness, timestamp_ms, face_turned, face)
+                           brightness, timestamp_ms, face_turned, face, dark)
 
     def close(self) -> None:
         if self.analyzer is not None:

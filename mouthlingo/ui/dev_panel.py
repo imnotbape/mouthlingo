@@ -1,6 +1,6 @@
 """개발 모드 패널 (4장 트랙바를 앱 안의 슬라이더로): 임계값·CLAHE 값을 실시간으로 바꾼다.
 
-* 전처리 값(CLAHE clip·타일, 감마, 흐림 기준)은 파이프라인에 바로 써서 다음 프레임부터 반영된다.
+* 전처리 값(CLAHE clip·타일, 감마, 흐림·어두움 기준)은 파이프라인에 바로 써서 다음 프레임부터 반영된다.
 * 판정 값(진입/이탈 점수, EMA α, 유지 시간, 개별 소리 최대 시간, 음절당 시간)은 ctx.lesson_params 에 두고
   진행 중인 레슨에도 써서 다음 시도부터 반영된다. 레슨을 새로 시작해도 유지된다(앱을 끄면 초기화).
 * 아래에는 측정값(FPS, 흐림 점수, 밝기, 입모양 특징)과 마지막 리듬 FFT 스펙트럼을 보여 준다.
@@ -158,7 +158,7 @@ class DevPanel(QWidget):
         if not self.active:
             return
         lines = [f"FPS {fps:5.1f}   흐림 {res.blur_score:5.1f}{' (흐림)' if res.blurry else ''}"
-                 f"   밝기 {res.brightness:5.1f}"]
+                 f"   밝기 {res.brightness:5.1f}{' (어두움)' if getattr(res, 'dark', False) else ''}"]
         if res.mouth is not None:
             m = res.mouth
             lines.append(f"벌림 {m.opening:.3f}  폭 {m.width:.3f}  둥글기 {m.roundness:.3f}  "

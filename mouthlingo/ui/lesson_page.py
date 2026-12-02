@@ -27,6 +27,7 @@ LANG_LABELS = {"ko": "한국어", "ja": "일본어", "en": "영어"}
 GRADE_TEXT = {Grade.PASS: ("통과!", "#1b9e48"), Grade.ALMOST: ("아쉬워요", "#d08a00"),
               Grade.RETRY: ("다시 해 봐요", "#d0342c")}
 XP_PER_LEVEL = 100
+DARK_MSG = "화면이 너무 어두워요. 조명을 켜거나 설정에서 조명 보정(CLAHE)을 켜 보세요."
 
 
 def big_font(size: int, bold: bool = True) -> QFont:
@@ -501,7 +502,8 @@ class LessonPage(QWidget):
     # ------------------------------------------------------------ 프레임
     def on_frame(self, img, res, fps: float):
         self.video.show_image(img)
-        self.fps_label.setText(f"FPS {fps:.1f}" + ("  ⚠ 흐림" if res.blurry else ""))
+        self.fps_label.setText(f"FPS {fps:.1f}" + ("  ⚠ 흐림" if res.blurry else "")
+                               + ("  ⚠ 어두움" if res.dark else ""))
         now = time.perf_counter()
         if self.reg is not None:
             self._on_registration_frame(res, now)
@@ -531,7 +533,7 @@ class LessonPage(QWidget):
             if res.face_turned:
                 msg = "고개를 돌리지 말고 카메라를 정면으로 봐 주세요."
             elif res.lip is None:
-                msg = "얼굴이 보이지 않아요. 카메라 정면에 앉아 주세요."
+                msg = DARK_MSG if res.dark else "얼굴이 보이지 않아요. 카메라 정면에 앉아 주세요."
             self.phase_label.setText(msg)
             self.item_label.setText("😐")
             self.timer_bar.setValue(int(r.calibration.progress(now) * 100))
@@ -556,7 +558,7 @@ class LessonPage(QWidget):
             if res.face_turned:
                 self.phase_label.setText("정면을 봐 주세요! 옆얼굴은 채점하지 않아요")
             elif res.lip is None:
-                self.phase_label.setText("얼굴이 보이지 않아요!")
+                self.phase_label.setText(DARK_MSG if res.dark else "얼굴이 보이지 않아요!")
         elif r.phase == Phase.RESULT:
             self.timer_bar.setValue(100)
 
