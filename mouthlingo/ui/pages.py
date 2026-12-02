@@ -433,7 +433,7 @@ class SettingsPage(QWidget):
         note.setWordWrap(True)
         f3.addRow(note)
         self.face_login = QCheckBox("앱을 켤 때 얼굴로 프로필 고르기 (등록된 얼굴이 있을 때)")
-        self.face_login.setChecked(bool(ctx.settings.get("face_login", True)))
+        self.face_login.setChecked(bool(ctx.settings.get("face_login", False)))
         self.face_login.toggled.connect(self.apply)
         f3.addRow(self.face_login)
         self.face_info = QLabel("")

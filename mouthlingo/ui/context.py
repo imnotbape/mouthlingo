@@ -28,7 +28,7 @@ DEFAULT_SETTINGS = {
     "use_tts": True,
     "use_gemini": True,
     "show_landmarks": True,
-    "face_login": True,    # 얼굴이 등록된 프로필이 있으면 시작할 때 얼굴로 프로필 고르기
+    "face_login": False,   # 켜면 얼굴이 등록된 프로필을 시작할 때 얼굴로 고른다 (기본은 이름으로 고르기)
     "neutral_width": {},   # 사용자 이름 → 무표정 입 폭 (숫자만)
     "mouth_shapes": {},    # 사용자 이름 → 내 입모양 등록값 {"a": {"mean": [...], "std": [...]}, ...}
 }
@@ -154,7 +154,7 @@ class AppContext:
         return self.faces.count(self.user.id if user_id is None else user_id)
 
     def face_login_ready(self) -> bool:
-        return bool(self.settings.get("face_login", True)) and self.faces.ready
+        return bool(self.settings.get("face_login", False)) and self.faces.ready
 
     def neutral_width(self) -> float | None:
         return self.settings["neutral_width"].get(self.user.name)
