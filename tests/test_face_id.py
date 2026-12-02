@@ -99,6 +99,7 @@ def test_profile_page_face_register_login_delete(tmp_path, monkeypatch):
 
     ctx = AppContext(load_config(), db_path=":memory:", settings_path=tmp_path / "s.json")
     assert ctx.faces.root == tmp_path / "faces"  # 테스트도 실제 cache 를 건드리지 않음
+    assert ctx.settings["face_login"] is False  # 기본은 이름으로 고르기 (얼굴 로그인은 설정에서 켬)
     pipe = Pipeline(ctx.config, analyzer=SimpleNamespace(close=lambda: None))
     win = MainWindow(ctx, start_camera=False, pipeline=pipe)
     assert win.nav.currentRow() == LESSON_TAB  # 등록된 얼굴이 없으면 그대로 레슨부터
@@ -126,7 +127,12 @@ def test_profile_page_face_register_login_delete(tmp_path, monkeypatch):
         win._on_frame(None, SimpleNamespace(face=a(), face_turned=False, landmarks=1))
     assert ctx.user.id == me.id and win.nav.currentRow() == LESSON_TAB
 
-    # 다음 실행: 얼굴이 있으면 프로필 화면에서 얼굴 로그인부터
+    # 다음 실행: 기본은 얼굴 로그인 꺼짐 → 이름으로 고르고 레슨 화면부터
+    win1 = MainWindow(ctx, start_camera=False, pipeline=pipe)
+    assert win1.nav.currentRow() == LESSON_TAB and win1.profile.mode is None
+    win1.close()
+    # 설정에서 얼굴 로그인을 켜 두면 프로필 화면에서 얼굴 로그인부터
+    ctx.settings["face_login"] = True
     win2 = MainWindow(ctx, start_camera=False, pipeline=pipe)
     assert win2.nav.currentRow() == PROFILE_TAB and win2.profile.mode == "login"
     win2.nav.setCurrentRow(LESSON_TAB)  # 다른 화면으로 가면 멈춤
